@@ -130,8 +130,7 @@ class _Checker:
 
         if kind == "string":
             self.size_range(spec, "min_length", "max_length", None, location)
-            if "format" in spec and spec["format"] != "currency_code":
-                self.add(f"{location}.format", "invalid_value", "Unknown format.")
+            self.string_format(spec, location)
         elif kind in _BOUND_PARSERS:
             self.bounds(spec, _BOUND_PARSERS[kind], location)
         elif kind == "enum":
@@ -143,6 +142,17 @@ class _Checker:
                 self.object_spec(spec, location, depth + 1)
             else:
                 self.array_spec(spec, location, depth + 1)
+
+    def string_format(self, spec: dict[Any, Any], location: str) -> None:
+        if "format" not in spec:
+            return
+        if spec["format"] != "currency_code":
+            self.add(f"{location}.format", "invalid_value", "Unknown format.")
+            return
+        low = parse_integer(spec.get("min_length"))
+        high = parse_integer(spec.get("max_length"))
+        if (low is not None and low > 3) or (high is not None and high < 3):
+            self.add(location, "impossible_range", "A currency code has three letters.")
 
     def object_spec(self, spec: dict[Any, Any], location: str, depth: int) -> None:
         if ("fields" in spec) == ("use" in spec):

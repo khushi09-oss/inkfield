@@ -114,3 +114,14 @@ def _wait_until_blocked(engine: Engine) -> None:
                 return
         time.sleep(0.05)
     pytest.fail("the second save never waited for the first")
+
+
+def test_text_in_other_scripts_survives_storage(engine: Engine) -> None:
+    definition = {
+        "format_version": 1,
+        "fields": [{"key": "a", "type": "string", "label": "चालान ₹ 発票"}],
+    }
+
+    create_schema(engine, "other_scripts", definition)
+
+    assert get_version(engine, "other_scripts").definition == definition

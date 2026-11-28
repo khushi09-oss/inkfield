@@ -25,6 +25,7 @@ class _Checker:
     def __init__(self, types: dict[str, Any]) -> None:
         self.types = types
         self.issues: list[Issue] = []
+        self.limits: dict[int, tuple[Any, Any]] = {}
 
     def add(
         self,
@@ -128,8 +129,10 @@ class _Checker:
             if parsed is None:
                 self.wrong_type(location)
                 return
-            low: Any = parse(spec.get("min"))
-            high: Any = parse(spec.get("max"))
+            # A limit can be very long, so read it once, not once per value.
+            if id(spec) not in self.limits:
+                self.limits[id(spec)] = parse(spec.get("min")), parse(spec.get("max"))
+            low, high = self.limits[id(spec)]
             if (low is not None and parsed < low) or (high is not None and parsed > high):
                 self.add(location, "out_of_range", "Outside the allowed range.")
 

@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 from typing import Any
 
@@ -207,3 +208,13 @@ def test_unreadable_entries_count_towards_the_list_size() -> None:
         ("a", "wrong_size", "error"),
         ("a[1]", "unreadable_item", "review"),
     ]
+
+
+def test_a_huge_limit_is_not_read_again_for_every_value() -> None:
+    spec = {"type": "array", "items": {"type": "decimal", "max": "9" * 100_000}}
+    started = time.perf_counter()
+
+    assert check(spec, found([found("1")] * 2_000)) == []
+
+    # Reading the limit each time takes over 2 s; reading it once takes milliseconds.
+    assert time.perf_counter() - started < 1

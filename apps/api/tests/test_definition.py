@@ -160,3 +160,10 @@ def test_messages_do_not_repeat_values() -> None:
     issues = check_definition(schema(text(format="s3cret-value")))
 
     assert issues and all("s3cret-value" not in issue.message for issue in issues)
+
+
+@pytest.mark.parametrize("limits", [{"min_length": 4}, {"max_length": 2}])
+def test_lengths_a_currency_code_cannot_have_are_impossible(limits: dict[str, Any]) -> None:
+    definition = schema(text(format="currency_code", **limits))
+
+    assert ("fields[0]", "impossible_range") in codes(definition)

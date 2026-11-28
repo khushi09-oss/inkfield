@@ -5,7 +5,7 @@
 - Secrets come from environment variables or an ignored `.env`. The database URL is masked when settings are printed and left out of validation errors.
 - A failed readiness check returns no detail and logs only the error type.
 - `var/` (for future local data) is ignored by Git.
-- The API refuses requests from other computers (403) and host names other than `localhost` or `127.0.0.1` (400), saves must be `application/json` (415), no CORS permission is given, and requests are limited to 100 KB.
+- The API refuses requests from other computers (403) and host names other than `localhost` or `127.0.0.1` (400), saves must be `application/json` (415), no CORS permission is given, and requests are limited to 100 KB. The web dev server passes on the caller's address, so exposing it does not make other computers look local.
 - Schema definitions are checked before saving, including limits and characters the database cannot store. Check messages do not repeat result values.
 - Dependencies are locked. `npm audit` reported 0 vulnerabilities on 2026-11-27. Python dependencies have not been audited.
 

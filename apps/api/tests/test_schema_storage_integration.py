@@ -1,16 +1,11 @@
 import json
-import os
 import time
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from sqlalchemy import Engine, delete, insert, make_url, select, text
+from sqlalchemy import Engine, insert, select, text
 
-from inkfield.infrastructure.database import make_engine
 from inkfield.infrastructure.schemas import (
     SchemaConflict,
     SchemaNotFound,
@@ -23,37 +18,8 @@ from inkfield.infrastructure.schemas import (
     version_table,
 )
 
-URL = os.environ.get("INKFIELD_TEST_DATABASE_URL")
-API_ROOT = Path(__file__).resolve().parents[1]
-pytestmark = pytest.mark.skipif(not URL, reason="INKFIELD_TEST_DATABASE_URL is not set")
-
 FIRST = {"format_version": 1, "fields": [{"key": "b", "type": "string"}]}
 SECOND = {"format_version": 1, "fields": [{"key": "a", "type": "string"}]}
-
-
-@pytest.fixture(scope="module")
-def migrated() -> Iterator[Engine]:
-    assert URL
-    # These tests destroy data, so refuse anything that is not clearly a test database.
-    assert str(make_url(URL).database).endswith("_test")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("INKFIELD_DATABASE_URL", URL)
-        config = Config(API_ROOT / "alembic.ini")
-        command.upgrade(config, "head")
-        command.downgrade(config, "base")
-        command.upgrade(config, "head")
-        command.check(config)  # The migration matches the table definitions.
-    engine = make_engine(URL)
-    yield engine
-    engine.dispose()
-
-
-@pytest.fixture
-def engine(migrated: Engine) -> Engine:
-    with migrated.begin() as connection:
-        connection.execute(delete(version_table))
-        connection.execute(delete(schema_table))
-    return migrated
 
 
 def test_a_new_schema_is_version_1_and_can_be_read_back(engine: Engine) -> None:

@@ -1,0 +1,37 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      # A throwaway database that exists only for this run.
+      INKFIELD_TEST_DATABASE_URL: postgresql+psycopg://inkfield:inkfield@localhost:5432/inkfield_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Start PostgreSQL (installed on the runner, no containers)
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE inkfield LOGIN PASSWORD 'inkfield'" \
+            -c "CREATE DATABASE inkfield_test OWNER inkfield"
+      - run: uv sync --locked
+        working-directory: apps/api
+      - run: npm ci
+        working-directory: apps/web
+      - run: ./scripts/check.ps1
+        shell: pwsh

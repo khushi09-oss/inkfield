@@ -69,6 +69,8 @@ After `uv sync` and `npm ci`:
 ./scripts/check.ps1
 ```
 
+Database tests are skipped unless `INKFIELD_TEST_DATABASE_URL` is set; see [setup](docs/development/setup.md#database). GitHub runs the same script, with a database, on every pull request.
+
 ## Layout
 
 ```text

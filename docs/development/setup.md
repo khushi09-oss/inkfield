@@ -1,0 +1,46 @@
+# Setup and conventions
+
+Quick start is in the [README](../../README.md). Developed on Windows; other systems are untested and `scripts/` is PowerShell.
+
+## Database
+
+`scripts/setup-database.ps1` creates a `inkfield` login and the `inkfield` and `inkfield_test` databases. It asks for the `postgres` password, then a new `inkfield` password. It is safe to run again and resets that password. The PostgreSQL `bin` folder must be on PATH.
+
+To include the database test:
+
+```powershell
+$env:INKFIELD_TEST_DATABASE_URL = 'postgresql+psycopg://inkfield:<password>@localhost:5432/inkfield_test'
+./scripts/check.ps1
+```
+
+It is skipped when the variable is not set.
+
+Migrations, once models exist, from `apps/api`: `uv run alembic revision --autogenerate -m "..."`, then `uv run alembic upgrade head`.
+
+If PowerShell blocks scripts: `powershell -ExecutionPolicy Bypass -File scripts/check.ps1`.
+
+## Tooling
+
+| | Python | TypeScript |
+|---|---|---|
+| Version | 3.12 | strict mode |
+| Packages and lockfile | uv, `uv.lock` | npm, `package-lock.json` |
+| Lint and format | Ruff | ESLint, Prettier |
+| Types | mypy strict | `tsc` |
+| Tests | pytest | Vitest, Testing Library |
+
+Python is held at 3.12 for compatibility with OCR and ML libraries later.
+
+## Tests
+
+- Unit and API tests are in `apps/api/tests/`. Integration tests are named `test_*_integration.py`.
+- Website tests sit beside the code as `*.test.tsx`.
+- Tests check real behaviour. There are no browser end-to-end tests yet.
+
+## Git
+
+Conventional Commits (`feat: ...`). Branches `feat/...`, `fix/...`, `docs/...`, `chore/...`. Changes reach `main` through pull requests.
+
+## Later services
+
+The worker will be a second native process from the API codebase. Redis is added only if a decision requires it.

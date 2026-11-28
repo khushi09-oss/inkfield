@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [react()],
   server: {
+    // By default Vite lets other pages on this computer call through the proxy.
+    cors: false,
     // The browser calls /api/...; the dev server forwards it to the local API.
     proxy: {
       "/api": {

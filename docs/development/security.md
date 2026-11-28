@@ -1,0 +1,23 @@
+# Security baseline
+
+## In place
+
+- Secrets come from environment variables or an ignored `.env`. The database URL is masked when settings are printed and left out of validation errors.
+- A failed readiness check returns no detail and logs only the error type.
+- `var/` (for future local data) is ignored by Git.
+- Dependencies are locked. `npm audit` reported 0 vulnerabilities on 2026-11-27. Python dependencies have not been audited.
+
+This is not production security: there is no authentication, authorisation, rate limiting or TLS. Run it on your own machine only.
+
+## Required before uploads exist
+
+- Enforce a size limit while reading, plus page-count and image-dimension limits.
+- Allow-list file types and verify them from content, not the extension or client header.
+- Generate storage names on the server; never use a client filename as a path.
+- Store outside any web-served folder; never execute or render uploads as active content.
+- Process in the worker with time and memory limits; parsers face hostile input.
+- Keep document content and secrets out of errors and logs.
+
+## Later, for sensitive documents
+
+Access control and ownership checks, encryption at rest and in transit, retention and deletion, audit logging, and explicit consent before document text goes to an external provider. Treat document text as data, never as instructions to a model.

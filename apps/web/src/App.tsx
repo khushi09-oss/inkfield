@@ -1,0 +1,23 @@
+import { useEffect, useState } from "react";
+import { fetchHealth } from "./api/health";
+
+type Connection = "checking" | "connected" | "not reachable";
+
+export function App() {
+  const [connection, setConnection] = useState<Connection>("checking");
+
+  useEffect(() => {
+    fetchHealth().then(
+      () => setConnection("connected"),
+      () => setConnection("not reachable"),
+    );
+  }, []);
+
+  return (
+    <main>
+      <h1>Inkfield</h1>
+      <p>Project setup stage. Document features are not built yet.</p>
+      <p role="status">API: {connection}</p>
+    </main>
+  );
+}

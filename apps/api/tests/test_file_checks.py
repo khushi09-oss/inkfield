@@ -100,7 +100,8 @@ def test_a_check_that_takes_too_long_is_stopped(tmp_path: Path) -> None:
     assert refused(tmp_path, files.pdf(), "application/pdf", limits) == "check_timed_out"
 
 
-def test_limits_have_the_approved_defaults() -> None:
+def test_limits_have_the_approved_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("INKFIELD_STORAGE_DIR")
     settings = Settings(database_url=URL, _env_file=None)
 
     assert (settings.max_upload_mb, settings.max_pdf_pages) == (25, 50)

@@ -21,6 +21,12 @@ def local_client(app: FastAPI) -> TestClient:
     return TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000))
 
 
+@pytest.fixture(autouse=True)
+def throwaway_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No test may write into the real storage folder."""
+    monkeypatch.setenv("INKFIELD_STORAGE_DIR", str(tmp_path / "default-storage"))
+
+
 @pytest.fixture(scope="session")
 def database_url() -> str:
     url = os.environ.get("INKFIELD_TEST_DATABASE_URL")

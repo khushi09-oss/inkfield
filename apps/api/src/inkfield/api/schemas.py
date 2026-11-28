@@ -58,7 +58,7 @@ def create(body: NewSchema, request: Request) -> store.SchemaVersion:
 
 @router.get("")
 def list_all(request: Request) -> list[store.SchemaSummary]:
-    # ponytail: no pagination; add it before schemas number in the thousands.
+    # No pagination yet; add it before schemas number in the thousands.
     return store.list_schemas(request.app.state.engine)
 
 

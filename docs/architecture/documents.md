@@ -1,0 +1,54 @@
+# Document upload
+
+A file is checked, stored unchanged and recorded. Nothing reads its contents yet.
+
+> **Memory limitation:** checking a file has **no memory limit**. The separate process and time limit contain crashes and hangs, but a hostile file can use up the computer's memory and affect the API, the database and other programs. Only upload files you trust. This should be fixed when a background worker with memory limits exists.
+
+## API
+
+| Request | Does |
+|---|---|
+| `POST /documents` | uploads one file (201) |
+| `GET /documents` | lists records, newest first |
+| `GET /documents/{id}` | one record |
+| `DELETE /documents/{id}` | removes the file and the record (204) |
+
+The upload body is the file itself, not a web form, with `Content-Type` `application/pdf`, `image/jpeg` or `image/png`. The original name is optional: `X-Filename`, percent-encoded UTF-8. It is a label only. There is no download endpoint.
+
+```powershell
+curl.exe -X POST http://localhost:8000/documents -H "Content-Type: application/pdf" -H "X-Filename: sample.pdf" --data-binary "@sample.pdf"
+```
+
+A record holds `id`, `filename`, `media_type`, `size_bytes`, `page_count` (1 for an image), `width`, `height`, `sha256` and `created_at`.
+
+Errors: 404, 413 too large, 415 content type, 422 with a `problems` list (`empty_file`, `type_mismatch`, `damaged_file`, `password_protected`, `too_many_pages`, `too_many_pixels`, `check_timed_out`, `invalid_filename`), 503 database or storage unavailable.
+
+## Settings
+
+| Environment variable | Default |
+|---|---|
+| `INKFIELD_MAX_UPLOAD_MB` | 25 |
+| `INKFIELD_MAX_PDF_PAGES` | 50 |
+| `INKFIELD_MAX_IMAGE_MEGAPIXELS` | 50 |
+| `INKFIELD_CHECK_TIMEOUT_SECONDS` | 10 |
+| `INKFIELD_STORAGE_DIR` | `var/documents` (relative paths start at the repository root) |
+
+The defaults are estimates, not measured on real documents. Restart the server after changing them.
+
+## Limits of the checks
+
+- Every encrypted PDF is refused, including ones that open without a password.
+- Images are not decoded, so a damaged image with a good header can be accepted.
+- Scripts or attachments inside a PDF are stored but never run or served. There is no virus scan.
+- HEIC and TIFF are not accepted.
+
+## Storage
+
+- Files are stored **unencrypted** in `files/`, named by document id. Temporary files go in `tmp/`.
+- Both folders are created private to the account running the API. Administrators and programs running as you can still read them. On Windows, permissions of folders that already existed are not repaired.
+- The folders are created at startup only. If they disappear, uploads and deletes answer 503.
+- Delete removes the file first, then the record. It is not secure erasure.
+- If you change `INKFIELD_STORAGE_DIR`, move the old files too; otherwise deleting an old record leaves its file behind.
+- A crash mid-upload can leave a stray file. There is no automatic cleanup.
+
+See [ADR 0010](../decisions/0010-upload-storage.md).

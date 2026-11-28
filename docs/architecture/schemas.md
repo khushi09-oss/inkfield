@@ -48,6 +48,6 @@ The check returns errors and review flags (required value absent, unreadable lis
 | `GET /schemas/{name}/versions` | version list |
 | `GET /schemas/{name}/versions/{number}` | one version |
 
-Errors: 400 unreadable JSON or wrong host name, 403 not this computer, 404, 409 name taken or simultaneous save, 413, 415, 422 with a `problems` list.
+Errors: 400 unreadable JSON or wrong host name, 403 not this computer, 404, 409 name taken or simultaneous save, 413, 415, 422 with a `problems` list, 503 database unavailable.
 
 See [ADR 0009](../decisions/0009-schema-format.md) for the reasons.

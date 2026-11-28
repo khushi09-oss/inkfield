@@ -1,6 +1,6 @@
 # Setup and conventions
 
-Quick start is in the [README](../../README.md). Developed on Windows; other systems are untested and `scripts/` is PowerShell.
+Quick start is in the [README](../../README.md). Developed on Windows. Automated checks run on Linux; local setup on other systems is untested, and `scripts/` is PowerShell.
 
 ## Database
 

@@ -102,3 +102,17 @@ def test_there_is_no_way_to_change_or_delete(client: TestClient) -> None:
     assert client.delete("/schemas/a").status_code == 405
     assert client.put("/schemas/a", json={}).status_code == 405
     assert client.delete("/schemas/a/versions/1").status_code == 405
+
+
+def test_an_unreachable_database_is_reported_as_unavailable(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    responses = [
+        client.get("/schemas"),
+        client.post("/schemas", json={"name": "a", "definition": VALID}),
+    ]
+
+    for response in responses:
+        assert response.status_code == 503
+        assert response.json() == {"detail": "The database is unavailable."}
+    assert "nobody" not in caplog.text

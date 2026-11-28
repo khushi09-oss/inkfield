@@ -1,16 +1,19 @@
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, FastAPI, Path, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import OperationalError
 
 from inkfield.domain.definition import check_definition
 from inkfield.domain.issues import Issue
 from inkfield.domain.values import is_key
 from inkfield.infrastructure import schemas as store
 
-router = APIRouter(prefix="/schemas", tags=["schemas"])
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/schemas", tags=["schemas"], responses={503: {}})
 
 VersionNumber = Annotated[int, Path(ge=1, le=2_147_483_647)]
 
@@ -139,5 +142,11 @@ def install(app: FastAPI) -> None:
     def conflict(_: Request, __: store.SchemaConflict) -> JSONResponse:
         detail = "The name is already used, or another save happened first. Try again."
         return JSONResponse({"detail": detail}, status_code=409)
+
+    @app.exception_handler(OperationalError)
+    def unavailable(_: Request, error: OperationalError) -> JSONResponse:
+        # Log the type only: driver messages can include connection details.
+        logger.warning("database request failed: %s", type(error).__name__)
+        return JSONResponse({"detail": "The database is unavailable."}, status_code=503)
 
     app.include_router(router)

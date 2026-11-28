@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: early.** You can define, check, version and read schemas through the API. A web page shows whether it can reach the API. Upload, OCR, extraction, review and export are not built.
+**Status: early.** You can define, check, version and read schemas, and upload, list and delete documents, through the API. A web page shows whether it can reach the API. OCR, extraction, review and export are not built.
 
 ## Problem
 
@@ -10,7 +10,7 @@ Useful data is locked in invoices, receipts, contracts, forms and reports. Tools
 
 ## Objectives
 
-Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. Only the [schema system](docs/architecture/schemas.md) is implemented.
+Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. Only the [schema system](docs/architecture/schemas.md) and [document upload](docs/architecture/documents.md) are implemented.
 
 ## Stack
 
@@ -61,6 +61,8 @@ Invoke-RestMethod http://localhost:8000/schemas
 
 There is no login. The API accepts requests from this computer only.
 
+**Upload only files you trust.** Checking a file has no memory limit, and files are stored unencrypted; see [document upload](docs/architecture/documents.md).
+
 ## Tests and checks
 
 After `uv sync` and `npm ci`:
@@ -84,6 +86,7 @@ docs/       engineering documentation
 
 - [Architecture](docs/architecture/overview.md)
 - [Schemas](docs/architecture/schemas.md)
+- [Document upload](docs/architecture/documents.md)
 - [Decisions](docs/decisions/README.md)
 - [Setup and conventions](docs/development/setup.md), [security](docs/development/security.md)
 - API reference: `/docs` on the running server

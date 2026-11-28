@@ -11,3 +11,4 @@ Copy [template.md](template.md) for a new record. Alternatives were written down
 - [ADR 0007: Native local development without Docker](0007-no-docker.md)
 - [ADR 0008: Background job queue](0008-job-queue.md)
 - [ADR 0009: Schema format and versioning](0009-schema-format.md)
+- [ADR 0010: Upload checking and storage](0010-upload-storage.md)

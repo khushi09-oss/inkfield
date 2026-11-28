@@ -12,7 +12,6 @@ from sqlalchemy import (
     Engine,
     ForeignKey,
     Integer,
-    MetaData,
     String,
     Table,
     UniqueConstraint,
@@ -24,7 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 
-metadata = MetaData(naming_convention={"pk": "pk_%(table_name)s"})
+from inkfield.infrastructure.database import metadata
 
 schema_table = Table(
     "schema",

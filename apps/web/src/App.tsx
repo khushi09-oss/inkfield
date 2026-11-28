@@ -16,7 +16,10 @@ export function App() {
   return (
     <main>
       <h1>Inkfield</h1>
-      <p>Schemas can be managed through the API. Document upload is not built yet.</p>
+      <p>
+        Schemas can be managed through the API. Documents can be uploaded through the API.
+        Extraction is not built yet.
+      </p>
       <p role="status">API: {connection}</p>
     </main>
   );

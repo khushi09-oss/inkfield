@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, make_url
 
 from inkfield.infrastructure.database import make_engine
+from inkfield.infrastructure.documents import document_table
 from inkfield.infrastructure.schemas import schema_table, version_table
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +19,12 @@ API_ROOT = Path(__file__).resolve().parents[1]
 def local_client(app: FastAPI) -> TestClient:
     """A client that looks like a program on this computer."""
     return TestClient(app, base_url="http://localhost", client=("127.0.0.1", 50000))
+
+
+@pytest.fixture(autouse=True)
+def throwaway_storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No test may write into the real storage folder."""
+    monkeypatch.setenv("INKFIELD_STORAGE_DIR", str(tmp_path / "default-storage"))
 
 
 @pytest.fixture(scope="session")
@@ -50,4 +57,5 @@ def engine(migrated: Engine) -> Engine:
     with migrated.begin() as connection:
         connection.execute(delete(version_table))
         connection.execute(delete(schema_table))
+        connection.execute(delete(document_table))
     return migrated

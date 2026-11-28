@@ -1,7 +1,7 @@
 from alembic import context
 
-from inkfield.infrastructure.database import make_engine
-from inkfield.infrastructure.schemas import metadata
+from inkfield.infrastructure import documents, schemas  # noqa: F401 - registers tables
+from inkfield.infrastructure.database import make_engine, metadata
 from inkfield.settings import Settings
 
 target_metadata = metadata

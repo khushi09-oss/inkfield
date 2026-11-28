@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, make_url
 
 from inkfield.infrastructure.database import make_engine
+from inkfield.infrastructure.documents import document_table
 from inkfield.infrastructure.schemas import schema_table, version_table
 
 API_ROOT = Path(__file__).resolve().parents[1]
@@ -50,4 +51,5 @@ def engine(migrated: Engine) -> Engine:
     with migrated.begin() as connection:
         connection.execute(delete(version_table))
         connection.execute(delete(schema_table))
+        connection.execute(delete(document_table))
     return migrated

@@ -38,6 +38,7 @@ The defaults are estimates, not measured on real documents. Restart the server a
 ## Limits of the checks
 
 - Every encrypted PDF is refused, including ones that open without a password.
+- The checking process is not given the API's settings or database credentials as environment variables, but it runs as the same user.
 - Images are not decoded, so a damaged image with a good header can be accepted.
 - Scripts or attachments inside a PDF are stored but never run or served. There is no virus scan.
 - HEIC and TIFF are not accepted.

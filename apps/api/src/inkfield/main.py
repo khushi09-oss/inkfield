@@ -16,8 +16,19 @@ MAX_REQUEST_BYTES = 100 * 1024  # Uploads have their own, larger limit.
 logger = logging.getLogger(__name__)
 
 
+def _write_our_log_lines() -> None:
+    """Uvicorn configures only its own loggers."""
+    package = logging.getLogger("inkfield")
+    package.setLevel(logging.INFO)
+    if not package.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s: %(name)s: %(message)s"))
+        package.addHandler(handler)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
+    _write_our_log_lines()
     engine = make_engine(settings.database_url.get_secret_value())
     store = FileStore(settings.storage_dir)
 
@@ -39,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.add_middleware(LocalOnly)  # Added last, so it runs first.
     app.state.engine = engine
+    app.state.store = store
     app.include_router(health.router)
     schemas.install(app)
     documents.install(app, settings, store)

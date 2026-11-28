@@ -26,3 +26,36 @@ def image(format_: str, width: int = 8, height: int = 4) -> bytes:
     else:
         first.save(buffer, format=format_)
     return buffer.getvalue()
+
+
+def aes256_pdf() -> bytes:
+    """A minimal file declaring modern (AES-256) encryption. Its keys are dummies."""
+    key48 = b"<" + b"00" * 48 + b">"
+    key32 = b"<" + b"00" * 32 + b">"
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [] /Count 0 >>",
+        b"<< /Filter /Standard /V 5 /R 6 /Length 256 /P -4"
+        b" /CF << /StdCF << /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF"
+        b" /O "
+        + key48
+        + b" /U "
+        + key48
+        + b" /OE "
+        + key32
+        + b" /UE "
+        + key32
+        + b" /Perms <"
+        + b"00" * 16
+        + b"> >>",
+    ]
+    body = b"%PDF-1.7\n"
+    offsets = []
+    for number, content in enumerate(objects, start=1):
+        offsets.append(len(body))
+        body += b"%d 0 obj\n" % number + content + b"\nendobj\n"
+    table = len(body)
+    body += b"xref\n0 4\n0000000000 65535 f \n"
+    body += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    body += b"trailer\n<< /Size 4 /Root 1 0 R /Encrypt 3 0 R /ID [<00><00>] >>\n"
+    return body + b"startxref\n%d\n%%%%EOF\n" % table

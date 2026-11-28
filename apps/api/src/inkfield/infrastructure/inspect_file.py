@@ -5,12 +5,18 @@ This contains crashes, and hangs through the time limit. It does NOT limit memor
 
 import json
 import logging
+import os
 import subprocess
 import sys
 import warnings
 from pathlib import Path
 
 from inkfield.domain.documents import Facts, Limits, Rejected
+
+
+def child_environment() -> dict[str, str]:
+    """Our environment without settings or database credentials."""
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith(("INKFIELD_", "PG"))}
 
 
 def inspect(path: Path, media_type: str, limits: Limits) -> Facts:
@@ -33,6 +39,7 @@ def inspect(path: Path, media_type: str, limits: Limits) -> Facts:
             stderr=subprocess.DEVNULL,
             timeout=limits.timeout_seconds,
             check=True,
+            env=child_environment(),
         )
         answer = json.loads(done.stdout)
     except subprocess.TimeoutExpired as error:
@@ -46,9 +53,14 @@ def inspect(path: Path, media_type: str, limits: Limits) -> Facts:
 
 def _examine_pdf(path: str, max_pages: int) -> dict[str, object]:
     from pypdf import PdfReader
+    from pypdf.errors import DependencyError
 
-    reader = PdfReader(path)
-    if reader.is_encrypted:
+    try:
+        reader = PdfReader(path)
+        encrypted = reader.is_encrypted
+    except DependencyError:  # AES encryption needs a library we do not install.
+        encrypted = True
+    if encrypted:
         return {"problem": "password_protected"}
     pages = len(reader.pages)  # Walks the page tree rather than trusting its stated count.
     if pages < 1:

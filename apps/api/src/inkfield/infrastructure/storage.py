@@ -17,6 +17,7 @@ class FileStore:
         self.root = root
         self._files = root / "files"
         self._tmp = root / "tmp"
+        self._prepared = False
 
     def prepare(self) -> None:
         """Create the folders. Called once at startup, never later."""
@@ -25,9 +26,14 @@ class FileStore:
             folder.mkdir(mode=_PRIVATE, exist_ok=True)
             if os.name != "nt":
                 folder.chmod(_PRIVATE)
+        self._prepared = True  # Not reached if privacy could not be set.
 
     def require(self) -> None:
-        if not (self._files.is_dir() and self._tmp.is_dir()):
+        try:
+            ready = self._prepared and self._files.is_dir() and self._tmp.is_dir()
+        except OSError as error:
+            raise StorageUnavailable from error
+        if not ready:
             raise StorageUnavailable
 
     def new_temp(self) -> Path:

@@ -6,10 +6,11 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Header, Request, status
+from fastapi import FastAPI, Header, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from sqlalchemy import Engine
+from starlette.requests import ClientDisconnect
 
 from inkfield.api.schemas import Problem, Problems
 from inkfield.domain.documents import (
@@ -73,7 +74,7 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
                 digest,
             )
         finally:
-            temporary.unlink(missing_ok=True)  # Already moved away if it was kept.
+            _discard(temporary)
 
     @app.get(UPLOAD_PATH, tags=["documents"])
     def list_all(request: Request) -> list[records.Document]:
@@ -109,6 +110,10 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
     def not_found(_: Request, __: records.DocumentNotFound) -> JSONResponse:
         return JSONResponse({"detail": "Not found."}, status_code=404)
 
+    @app.exception_handler(ClientDisconnect)
+    def disconnected(_: Request, __: ClientDisconnect) -> Response:
+        return Response(status_code=400)  # Nobody is left to read it.
+
     @app.exception_handler(StorageUnavailable)
     def unavailable(_: Request, __: StorageUnavailable) -> JSONResponse:
         logger.warning("file storage is unavailable")
@@ -116,6 +121,14 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
 
 
 _BINARY: dict[str, Any] = {"type": "string", "format": "binary"}
+
+
+def _discard(temporary: Path) -> None:
+    """Remove a temporary file. It is already gone if it was kept."""
+    try:
+        temporary.unlink(missing_ok=True)
+    except OSError as error:
+        logger.warning("could not remove a temporary file: %s", type(error).__name__)
 
 
 async def _receive(request: Request, destination: Path) -> tuple[int, str]:
@@ -145,8 +158,11 @@ def _check_and_save(
 ) -> records.Document:
     if size == 0:
         raise Rejected("empty_file")
-    with temporary.open("rb") as file:
-        head = file.read(8)
+    try:
+        with temporary.open("rb") as file:
+            head = file.read(8)
+    except OSError as error:  # For example, removed by antivirus.
+        raise StorageUnavailable from error
     if detect_type(head) != media_type:
         raise Rejected("type_mismatch")
     facts = inspect(temporary, media_type, limits)

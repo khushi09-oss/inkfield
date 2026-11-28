@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="INKFIELD_",
+        env_ignore_empty=True,  # An empty storage folder would mean the repository root.
         env_file=REPOSITORY_ROOT / ".env",
         extra="ignore",
         hide_input_in_errors=True,

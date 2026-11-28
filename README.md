@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: foundation only.** There is an API with health checks and a web page that shows whether it can reach the API. Upload, OCR, extraction, review and export are not built.
+**Status: early.** You can define, check, version and read schemas through the API. A web page shows whether it can reach the API. Upload, OCR, extraction, review and export are not built.
 
 ## Problem
 
@@ -10,7 +10,7 @@ Useful data is locked in invoices, receipts, contracts, forms and reports. Tools
 
 ## Objectives
 
-Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. None of this is implemented yet.
+Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. Only the [schema system](docs/architecture/schemas.md) is implemented.
 
 ## Stack
 
@@ -36,6 +36,7 @@ First terminal:
 ```powershell
 cd apps/api
 uv sync
+uv run alembic upgrade head    # creates or updates the tables
 uv run uvicorn --factory inkfield.main:create_app --reload
 ```
 
@@ -48,6 +49,17 @@ npm run dev
 ```
 
 Open http://localhost:5173. Check the database with `curl.exe http://localhost:8000/health/ready`.
+
+Save an example schema (from the repository root):
+
+```powershell
+$definition = Get-Content -Raw apps/api/tests/examples/invoice.json | ConvertFrom-Json
+$body = @{ name = 'invoice'; definition = $definition } | ConvertTo-Json -Depth 20
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/schemas -ContentType 'application/json' -Body $body
+Invoke-RestMethod http://localhost:8000/schemas
+```
+
+There is no login. The API accepts requests from this computer only.
 
 ## Tests and checks
 
@@ -69,6 +81,7 @@ docs/       engineering documentation
 ## Documentation
 
 - [Architecture](docs/architecture/overview.md)
+- [Schemas](docs/architecture/schemas.md)
 - [Decisions](docs/decisions/README.md)
 - [Setup and conventions](docs/development/setup.md), [security](docs/development/security.md)
 - API reference: `/docs` on the running server

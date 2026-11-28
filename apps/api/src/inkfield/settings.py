@@ -3,7 +3,7 @@ from pathlib import Path
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# ponytail: assumes a source checkout; pass real environment variables if ever installed elsewhere.
+# Assumes a source checkout; pass real environment variables if ever installed elsewhere.
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 

@@ -2,10 +2,14 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from inkfield.api import health
+from inkfield.api import health, schemas
+from inkfield.api.local import LOCAL_HOSTS, LocalOnly
 from inkfield.infrastructure.database import make_engine
 from inkfield.settings import Settings
+
+MAX_REQUEST_BYTES = 100 * 1024
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -17,7 +21,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
         engine.dispose()
 
-    app = FastAPI(title="Inkfield API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Inkfield API",
+        version="0.1.0",
+        lifespan=lifespan,
+        max_body_size=MAX_REQUEST_BYTES,
+    )
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
+    app.add_middleware(LocalOnly)  # Added last, so it runs first.
     app.state.engine = engine
     app.include_router(health.router)
+    schemas.install(app)
     return app

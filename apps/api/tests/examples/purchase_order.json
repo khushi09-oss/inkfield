@@ -1,0 +1,157 @@
+{
+  "format_version": 1,
+  "description": "Example purchase order",
+  "types": {
+    "address": [
+      {
+        "key": "full_text",
+        "type": "string",
+        "required": true
+      },
+      {
+        "key": "city",
+        "type": "string"
+      },
+      {
+        "key": "region",
+        "type": "string"
+      },
+      {
+        "key": "postal_code",
+        "type": "string"
+      },
+      {
+        "key": "country",
+        "type": "string"
+      }
+    ],
+    "party": [
+      {
+        "key": "name",
+        "type": "string",
+        "required": true
+      },
+      {
+        "key": "address",
+        "type": "object",
+        "use": "address"
+      },
+      {
+        "key": "tax_id",
+        "type": "string"
+      },
+      {
+        "key": "email",
+        "type": "string"
+      },
+      {
+        "key": "phone",
+        "type": "string"
+      }
+    ]
+  },
+  "fields": [
+    {
+      "key": "order_number",
+      "type": "string",
+      "required": true
+    },
+    {
+      "key": "order_date",
+      "type": "date",
+      "required": true
+    },
+    {
+      "key": "expected_delivery_date",
+      "type": "date"
+    },
+    {
+      "key": "currency",
+      "type": "string",
+      "format": "currency_code"
+    },
+    {
+      "key": "payment_terms",
+      "type": "string"
+    },
+    {
+      "key": "delivery_instructions",
+      "type": "string"
+    },
+    {
+      "key": "buyer",
+      "type": "object",
+      "use": "party"
+    },
+    {
+      "key": "supplier",
+      "type": "object",
+      "use": "party"
+    },
+    {
+      "key": "billing_address",
+      "type": "object",
+      "use": "address"
+    },
+    {
+      "key": "shipping_address",
+      "type": "object",
+      "use": "address"
+    },
+    {
+      "key": "line_items",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": [
+          {
+            "key": "description",
+            "type": "string",
+            "required": true
+          },
+          {
+            "key": "item_code",
+            "type": "string"
+          },
+          {
+            "key": "quantity",
+            "type": "decimal",
+            "min": "0"
+          },
+          {
+            "key": "unit",
+            "type": "string"
+          },
+          {
+            "key": "unit_price",
+            "type": "decimal"
+          },
+          {
+            "key": "tax_rate",
+            "type": "decimal"
+          },
+          {
+            "key": "line_total",
+            "type": "decimal"
+          }
+        ]
+      }
+    },
+    {
+      "key": "subtotal",
+      "type": "decimal"
+    },
+    {
+      "key": "tax",
+      "type": "decimal"
+    },
+    {
+      "key": "additional_charges",
+      "type": "decimal"
+    },
+    {
+      "key": "total",
+      "type": "decimal"
+    }
+  ]
+}

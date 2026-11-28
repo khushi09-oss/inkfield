@@ -1,10 +1,10 @@
 from alembic import context
 
 from inkfield.infrastructure.database import make_engine
+from inkfield.infrastructure.schemas import metadata
 from inkfield.settings import Settings
 
-# No models exist yet. Set this to the declarative base metadata with the first model.
-target_metadata = None
+target_metadata = metadata
 
 
 def run_migrations() -> None:

@@ -6,7 +6,12 @@ export default defineConfig({
   server: {
     // The browser calls /api/...; the dev server forwards it to the local API.
     proxy: {
-      "/api": { target: "http://127.0.0.1:8000", rewrite: (path) => path.replace(/^\/api/, "") },
+      "/api": {
+        target: "http://127.0.0.1:8000",
+        rewrite: (path) => path.replace(/^\/api/, ""),
+        // Pass on the caller's address so the API can refuse other computers.
+        xfwd: true,
+      },
     },
   },
   test: { environment: "jsdom" },

@@ -7,8 +7,8 @@ Only the parts marked **implemented** exist. Everything else is planned.
 ```mermaid
 flowchart LR
   user([User]) --> web["Web app (implemented: shell)"]
-  web --> api["API (implemented: health checks)"]
-  api --> db[("PostgreSQL (implemented: connectivity)")]
+  web --> api["API (implemented: health checks, schemas)"]
+  api --> db[("PostgreSQL (implemented: schema storage)")]
   api -.planned.-> files[("File storage")]
   api -.planned.-> queue["Job queue"]
   queue -.planned.-> worker["Worker"]
@@ -29,7 +29,8 @@ flowchart TD
 - `domain` imports no web, database or provider library. It defines the interfaces it needs; `infrastructure` implements them.
 - `api` translates HTTP to domain calls and wires the pieces together.
 - PDF parsing, image processing, OCR, layout, tables, extraction, post-processing, validation and AI providers are planned areas. Their interfaces get written with their first real implementation.
-- `domain` does not exist yet. These are rules for new code, not enforced by a tool.
+- `domain` holds the schema and result checks. These rules are not enforced by a tool.
+- See [schemas](schemas.md) for the implemented schema system.
 
 ## 3. Document processing flow (planned)
 

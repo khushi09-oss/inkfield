@@ -1,0 +1,58 @@
+{
+  "format_version": 1,
+  "description": "Example laboratory report",
+  "fields": [
+    {
+      "key": "sample_id",
+      "type": "string",
+      "required": true
+    },
+    {
+      "key": "collected_on",
+      "type": "date"
+    },
+    {
+      "key": "fasting",
+      "type": "boolean"
+    },
+    {
+      "key": "priority",
+      "type": "enum",
+      "options": [
+        "routine",
+        "urgent"
+      ]
+    },
+    {
+      "key": "page_count",
+      "type": "integer",
+      "min": 1
+    },
+    {
+      "key": "measurements",
+      "type": "array",
+      "min_items": 1,
+      "items": {
+        "type": "object",
+        "fields": [
+          {
+            "key": "analyte",
+            "type": "string",
+            "required": true
+          },
+          {
+            "key": "reading",
+            "type": "decimal"
+          },
+          {
+            "key": "flags",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

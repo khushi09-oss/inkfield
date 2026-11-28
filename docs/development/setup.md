@@ -6,16 +6,16 @@ Quick start is in the [README](../../README.md). Developed on Windows; other sys
 
 `scripts/setup-database.ps1` creates a `inkfield` login and the `inkfield` and `inkfield_test` databases. It asks for the `postgres` password, then a new `inkfield` password. It is safe to run again and resets that password. The PostgreSQL `bin` folder must be on PATH.
 
-To include the database test:
+To include the database tests (they erase schema data in `inkfield_test`):
 
 ```powershell
 $env:INKFIELD_TEST_DATABASE_URL = 'postgresql+psycopg://inkfield:<password>@localhost:5432/inkfield_test'
 ./scripts/check.ps1
 ```
 
-It is skipped when the variable is not set.
+They are skipped when the variable is not set.
 
-Migrations, once models exist, from `apps/api`: `uv run alembic revision --autogenerate -m "..."`, then `uv run alembic upgrade head`.
+Apply migrations from `apps/api` with `uv run alembic upgrade head`. Create one with `uv run alembic revision --autogenerate -m "..."` and review it.
 
 If PowerShell blocks scripts: `powershell -ExecutionPolicy Bypass -File scripts/check.ps1`.
 

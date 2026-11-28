@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 
 import pytest
+from conftest import local_client
 from fastapi.testclient import TestClient
 
 from inkfield.main import create_app
@@ -13,7 +14,7 @@ UNREACHABLE = "postgresql+psycopg://nobody:s3cret-value@127.0.0.1:1/none?connect
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     app = create_app(Settings(database_url=UNREACHABLE, _env_file=None))
-    with TestClient(app) as test_client:
+    with local_client(app) as test_client:
         yield test_client
 
 

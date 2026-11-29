@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from inkfield.api import documents, health, schemas
+from inkfield.api import documents, errors, health, schemas
 from inkfield.api.local import LOCAL_HOSTS, LocalOnly
 from inkfield.infrastructure.database import make_engine
 from inkfield.infrastructure.storage import FileStore
@@ -52,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.store = store
     app.include_router(health.router)
+    errors.install(app)
     schemas.install(app)
     documents.install(app, settings, store)
     return app

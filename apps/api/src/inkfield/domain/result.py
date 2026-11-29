@@ -5,7 +5,7 @@ from typing import Any, Literal
 
 from inkfield.domain.definition import MAX_ITEMS
 from inkfield.domain.issues import Issue
-from inkfield.domain.values import is_key, parse_date, parse_decimal, parse_integer
+from inkfield.domain.values import ORDERED_PARSERS, is_key, parse_integer
 
 MAX_RAW_TEXT = 10_000
 
@@ -124,7 +124,7 @@ class _Checker:
             if not isinstance(value, str) or value not in spec["options"]:
                 self.add(location, "not_an_option", "Not one of the choices.")
         else:
-            parse = {"integer": parse_integer, "decimal": parse_decimal, "date": parse_date}[kind]
+            parse = ORDERED_PARSERS[kind]
             parsed: Any = parse(value)
             if parsed is None:
                 self.wrong_type(location)

@@ -1,8 +1,10 @@
 """How single values are written. Shared by the definition and result checks."""
 
 import re
+from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 _KEY = re.compile(r"[a-z][a-z0-9_]{0,63}")
 _DECIMAL = re.compile(r"-?[0-9]+(\.[0-9]+)?")
@@ -31,3 +33,11 @@ def parse_date(value: object) -> date | None:
         return date.fromisoformat(value)
     except ValueError:
         return None
+
+
+# Types whose values and limits can be compared.
+ORDERED_PARSERS: dict[str, Callable[[object], Any]] = {
+    "integer": parse_integer,
+    "decimal": parse_decimal,
+    "date": parse_date,
+}

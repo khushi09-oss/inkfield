@@ -5,7 +5,7 @@ from graphlib import CycleError, TopologicalSorter
 from typing import Any
 
 from inkfield.domain.issues import Issue
-from inkfield.domain.values import is_key, parse_date, parse_decimal, parse_integer
+from inkfield.domain.values import ORDERED_PARSERS, is_key, parse_integer
 
 MAX_DEPTH = 6
 MAX_FIELDS = 200
@@ -26,11 +26,6 @@ _SETTINGS: dict[str, set[str]] = {
     "enum": {"options"},
     "object": {"fields", "use"},
     "array": {"items", "min_items", "max_items"},
-}
-_BOUND_PARSERS: dict[str, Callable[[object], Any]] = {
-    "integer": parse_integer,
-    "decimal": parse_decimal,
-    "date": parse_date,
 }
 
 
@@ -131,8 +126,8 @@ class _Checker:
         if kind == "string":
             self.size_range(spec, "min_length", "max_length", None, location)
             self.string_format(spec, location)
-        elif kind in _BOUND_PARSERS:
-            self.bounds(spec, _BOUND_PARSERS[kind], location)
+        elif kind in ORDERED_PARSERS:
+            self.bounds(spec, ORDERED_PARSERS[kind], location)
         elif kind == "enum":
             self.options(spec.get("options"), f"{location}.options")
         elif kind in {"object", "array"}:

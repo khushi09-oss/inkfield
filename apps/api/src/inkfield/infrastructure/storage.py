@@ -45,6 +45,14 @@ class FileStore:
             raise StorageUnavailable from error
         return Path(name)
 
+    def read_head(self, temporary: Path) -> bytes:
+        """The first bytes, which identify the type of file."""
+        try:
+            with temporary.open("rb") as file:
+                return file.read(8)
+        except OSError as error:  # For example, removed by antivirus.
+            raise StorageUnavailable from error
+
     def keep(self, temporary: Path, name: str) -> None:
         try:
             temporary.replace(self._files / name)

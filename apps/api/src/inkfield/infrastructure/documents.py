@@ -1,8 +1,7 @@
 """Records of uploaded files."""
 
 import uuid
-from dataclasses import asdict, dataclass
-from datetime import datetime
+from dataclasses import asdict
 
 from sqlalchemy import (
     BigInteger,
@@ -19,6 +18,7 @@ from sqlalchemy import (
     select,
 )
 
+from inkfield.domain.documents import Document, NewDocument
 from inkfield.infrastructure.database import metadata
 
 document_table = Table(
@@ -38,23 +38,6 @@ document_table = Table(
 
 class DocumentNotFound(Exception):
     pass
-
-
-@dataclass(frozen=True)
-class NewDocument:
-    id: uuid.UUID
-    filename: str | None
-    media_type: str
-    size_bytes: int
-    page_count: int
-    width: int | None
-    height: int | None
-    sha256: str
-
-
-@dataclass(frozen=True)
-class Document(NewDocument):
-    created_at: datetime
 
 
 def add_document(engine: Engine, new: NewDocument) -> Document:

@@ -3,23 +3,26 @@
 import hashlib
 import logging
 import uuid
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
-from sqlalchemy import Engine
 from starlette.requests import ClientDisconnect
 
-from inkfield.api.schemas import Problem, Problems
+from inkfield.api.errors import Problem, Problems, problems_response
 from inkfield.domain.documents import (
     EXTENSIONS,
     MESSAGES,
+    Document,
     Limits,
     Rejected,
+    Upload,
+    accept_upload,
     clean_filename,
-    detect_type,
+    remove_document,
 )
 from inkfield.infrastructure import documents as records
 from inkfield.infrastructure.inspect_file import inspect
@@ -55,34 +58,32 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
     )
     async def upload(
         request: Request, x_filename: Annotated[str | None, Header()] = None
-    ) -> records.Document:
+    ) -> Document:
         """The request body is the file itself."""
         media_type = request.headers["content-type"].split(";")[0].strip().lower()
         filename = clean_filename(x_filename)
         temporary = store.new_temp()
         try:
             size, digest = await _receive(request, temporary)
-            return await run_in_threadpool(
-                _check_and_save,
-                request.app.state.engine,
+            document = await run_in_threadpool(
+                accept_upload,
+                Upload(temporary, media_type, filename, size, digest),
                 store,
-                limits,
-                temporary,
-                media_type,
-                filename,
-                size,
-                digest,
+                partial(inspect, limits=limits),
+                partial(records.add_document, request.app.state.engine),
             )
+            logger.info("stored document %s", document.id)
+            return document
         finally:
             _discard(temporary)
 
     @app.get(UPLOAD_PATH, tags=["documents"])
-    def list_all(request: Request) -> list[records.Document]:
+    def list_all(request: Request) -> list[Document]:
         # No pagination yet.
         return records.list_documents(request.app.state.engine)
 
     @app.get(UPLOAD_PATH + "/{document_id}", tags=["documents"], responses={404: {}})
-    def one(document_id: uuid.UUID, request: Request) -> records.Document:
+    def one(document_id: uuid.UUID, request: Request) -> Document:
         return records.get_document(request.app.state.engine, document_id)
 
     @app.delete(
@@ -94,9 +95,7 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
     def delete(document_id: uuid.UUID, request: Request) -> None:
         engine = request.app.state.engine
         document = records.get_document(engine, document_id)
-        # File first: if it cannot be removed, the record stays and delete can be retried.
-        store.remove(f"{document.id}{EXTENSIONS[document.media_type]}")
-        records.delete_document(engine, document.id)
+        remove_document(document, store, partial(records.delete_document, engine))
         logger.info("deleted document %s", document.id)
 
     @app.exception_handler(Rejected)
@@ -104,7 +103,7 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
         logger.info("upload refused: %s", error.code)
         location = "x-filename" if error.code == "invalid_filename" else "file"
         problem = Problem(location=location, code=error.code, message=MESSAGES[error.code])
-        return JSONResponse(Problems(problems=[problem]).model_dump(), status_code=422)
+        return problems_response([problem])
 
     @app.exception_handler(records.DocumentNotFound)
     def not_found(_: Request, __: records.DocumentNotFound) -> JSONResponse:
@@ -144,48 +143,3 @@ async def _receive(request: Request, destination: Path) -> tuple[int, str]:
     except OSError as error:
         raise StorageUnavailable from error
     return size, digest.hexdigest()
-
-
-def _check_and_save(
-    engine: Engine,
-    store: FileStore,
-    limits: Limits,
-    temporary: Path,
-    media_type: str,
-    filename: str | None,
-    size: int,
-    digest: str,
-) -> records.Document:
-    if size == 0:
-        raise Rejected("empty_file")
-    try:
-        with temporary.open("rb") as file:
-            head = file.read(8)
-    except OSError as error:  # For example, removed by antivirus.
-        raise StorageUnavailable from error
-    if detect_type(head) != media_type:
-        raise Rejected("type_mismatch")
-    facts = inspect(temporary, media_type, limits)
-
-    document_id = uuid.uuid4()
-    name = f"{document_id}{EXTENSIONS[media_type]}"
-    store.keep(temporary, name)
-    try:
-        document = records.add_document(
-            engine,
-            records.NewDocument(
-                id=document_id,
-                filename=filename,
-                media_type=media_type,
-                size_bytes=size,
-                page_count=facts.page_count,
-                width=facts.width,
-                height=facts.height,
-                sha256=digest,
-            ),
-        )
-    except Exception:
-        store.remove(name)
-        raise
-    logger.info("stored document %s", document.id)
-    return document

@@ -3,9 +3,9 @@ import uuid
 import pytest
 from sqlalchemy import Engine
 
+from inkfield.domain.documents import NewDocument
 from inkfield.infrastructure.documents import (
     DocumentNotFound,
-    NewDocument,
     add_document,
     delete_document,
     get_document,

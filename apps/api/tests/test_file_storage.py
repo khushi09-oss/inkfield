@@ -69,3 +69,24 @@ def test_a_folder_that_disappeared_is_not_recreated(tmp_path: Path) -> None:
         with pytest.raises(StorageUnavailable):
             call()
     assert not store.root.exists()
+
+
+def test_a_stored_file_can_be_found(tmp_path: Path) -> None:
+    store = FileStore(tmp_path / "store")
+    store.prepare()
+    (tmp_path / "store" / "files" / "a.pdf").write_bytes(b"x")
+
+    # A second process, such as the worker, never calls prepare().
+    reader = FileStore(tmp_path / "store")
+
+    assert reader.find("a.pdf") == tmp_path / "store" / "files" / "a.pdf"
+    assert reader.find("missing.pdf") is None
+
+
+def test_finding_creates_nothing_if_the_folders_are_absent(tmp_path: Path) -> None:
+    store = FileStore(tmp_path / "wrong")
+
+    with pytest.raises(StorageUnavailable):
+        store.find("a.pdf")
+
+    assert not (tmp_path / "wrong").exists()

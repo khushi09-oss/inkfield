@@ -17,6 +17,34 @@ def pdf(pages: int = 1, password: str | None = None) -> bytes:
     return buffer.getvalue()
 
 
+def text_pdf(*pages: str) -> bytes:
+    """A digital PDF with one line of plain ASCII text per page; "" gives a page without text."""
+    kids = b" ".join(b"%d 0 R" % (4 + 2 * index) for index in range(len(pages)))
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [" + kids + b"] /Count %d >>" % len(pages),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    for index, line in enumerate(pages):
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200]"
+            b" /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>" % (5 + 2 * index)
+        )
+        stream = b"BT /F1 12 Tf 10 100 Td (%s) Tj ET" % line.encode("ascii") if line else b""
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+    body = b"%PDF-1.7\n"
+    offsets = []
+    for number, content in enumerate(objects, start=1):
+        offsets.append(len(body))
+        body += b"%d 0 obj\n" % number + content + b"\nendobj\n"
+    table = len(body)
+    size = len(objects) + 1
+    body += b"xref\n0 %d\n0000000000 65535 f \n" % size
+    body += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    body += b"trailer\n<< /Size %d /Root 1 0 R >>\n" % size
+    return body + b"startxref\n%d\n%%%%EOF\n" % table
+
+
 def image(format_: str, width: int = 8, height: int = 4) -> bytes:
     buffer = io.BytesIO()
     first = Image.new("RGB", (width, height), "white")

@@ -45,6 +45,16 @@ class FileStore:
             raise StorageUnavailable from error
         return Path(name)
 
+    def find(self, name: str) -> Path | None:
+        """A stored file, or None if it is not there. Needs no prepare() and creates nothing."""
+        try:
+            if not self._files.is_dir():
+                raise StorageUnavailable
+            path = self._files / name
+            return path if path.is_file() else None
+        except OSError as error:
+            raise StorageUnavailable from error
+
     def read_head(self, temporary: Path) -> bytes:
         """The first bytes, which identify the type of file."""
         try:

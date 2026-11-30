@@ -15,7 +15,7 @@ $env:INKFIELD_TEST_DATABASE_URL = 'postgresql+psycopg://inkfield:<password>@loca
 
 They are skipped when the variable is not set.
 
-Apply migrations from `apps/api` with `uv run alembic upgrade head`. Create one with `uv run alembic revision --autogenerate -m "..."` and review it.
+Apply migrations from `apps/api` with `uv run alembic upgrade heads` (Inkfield's and the job queue's). Create one with `uv run alembic revision --autogenerate --head 0002@head -m "..."` and review it. The job queue's migrations cannot be undone.
 
 If PowerShell blocks scripts: `powershell -ExecutionPolicy Bypass -File scripts/check.ps1`.
 

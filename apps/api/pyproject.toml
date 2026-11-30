@@ -8,6 +8,7 @@ dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.165.0",
     "pillow>=13.0.0",
+    "procrastinate[alembic]>=3.12",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
     "pypdf>=7.2.0",

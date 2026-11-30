@@ -36,7 +36,7 @@ First terminal:
 ```powershell
 cd apps/api
 uv sync
-uv run alembic upgrade head    # creates or updates the tables
+uv run alembic upgrade heads   # creates or updates the tables
 uv run uvicorn --factory inkfield.main:create_app --reload
 ```
 

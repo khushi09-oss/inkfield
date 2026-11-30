@@ -59,7 +59,7 @@ sequenceDiagram
   A-->>W: status or result
 ```
 
-Jobs must be safe to run more than once. The queue technology is not yet approved; see [ADR 0008](../decisions/0008-job-queue.md).
+Jobs must be safe to run more than once. The queue is Procrastinate; see [ADR 0008](../decisions/0008-job-queue.md).
 
 ## 5. Local and cloud boundaries
 

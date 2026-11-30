@@ -1,8 +1,8 @@
 # Document upload
 
-A file is checked, stored unchanged and recorded. Nothing reads its contents yet.
+A file is checked, stored unchanged and recorded. A digital PDF is then queued so its [text can be read](reading.md).
 
-> **Memory limitation:** checking a file has **no memory limit**. The separate process and time limit contain crashes and hangs, but a hostile file can use up the computer's memory and affect the API, the database and other programs. Only upload files you trust. This should be fixed when a background worker with memory limits exists.
+Checking runs in a separate process with a time limit and a memory limit (1 GB by default), at most two at once. A file that exceeds the memory limit is refused as `damaged_file`. The process is not a sandbox, and there is no virus scan.
 
 ## API
 

@@ -1,15 +1,11 @@
 """Check an untrusted file in the separate process that `child_process` provides."""
 
 import sys
-import threading
 from pathlib import Path
 from typing import Any
 
 from inkfield.domain.documents import Facts, Limits, Rejected
 from inkfield.infrastructure import child_process
-
-# The memory limit is per process, so the number of processes is limited too.
-_CHECKS = threading.BoundedSemaphore(2)
 
 
 def inspect(path: Path, media_type: str, limits: Limits) -> Facts:
@@ -23,10 +19,9 @@ def inspect(path: Path, media_type: str, limits: Limits) -> Facts:
         str(limits.max_pixels),
     ]
     try:
-        with _CHECKS:
-            answer = child_process.run(
-                program, timeout=limits.timeout_seconds, memory=limits.max_memory_bytes
-            )
+        answer = child_process.run(
+            program, timeout=limits.timeout_seconds, memory=limits.max_memory_bytes
+        )
     except child_process.ParserFailed as error:
         code = "check_timed_out" if error.reason == "timed_out" else "damaged_file"
         raise Rejected(code) from error

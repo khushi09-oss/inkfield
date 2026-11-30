@@ -1,6 +1,8 @@
 """Upload, queue, worker and status together, against a real database."""
 
 import logging
+import threading
+import time
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,10 +13,11 @@ import procrastinate.exceptions
 import pytest
 from conftest import local_client
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, func, make_url, select, text
+from sqlalchemy import Engine, delete, event, func, make_url, select, text
 
 from inkfield import worker
 from inkfield.domain.reading import Page, Unreadable
+from inkfield.infrastructure import documents as records
 from inkfield.infrastructure import jobs, readings
 from inkfield.infrastructure.documents import document_table
 from inkfield.infrastructure.storage import FileStore, StorageUnavailable
@@ -311,3 +314,48 @@ def test_nothing_is_kept_if_the_job_cannot_be_queued(
             connection.execute(select(func.count()).select_from(document_table)).scalar_one() == 0
         )
     assert list((storage / "files").iterdir()) == []
+
+
+def test_deleting_while_the_text_is_saved_does_not_clash(
+    client: TestClient, engine: Engine
+) -> None:
+    document = uuid.UUID(upload(client, files.text_pdf("x")))
+    with engine.connect() as connection:
+        run = connection.execute(select(readings.reading_table.c.run_id)).scalar_one()
+    errors: list[BaseException] = []
+
+    def remove() -> None:
+        try:
+            records.delete_document(engine, document)
+        except BaseException as error:
+            errors.append(error)
+
+    deleting = threading.Thread(target=remove)
+
+    def after(_: Any, __: Any, statement: str, *___: Any) -> None:
+        # Start the delete once the run holds its reading row, before pages are written.
+        if statement.startswith("UPDATE document_reading") and deleting.ident is None:
+            deleting.start()
+            time.sleep(0.5)
+
+    event.listen(engine, "after_cursor_execute", after)
+    try:
+        readings.ReadingRecords(engine, "test").finish(document, run, "done", [Page(1, "x", True)])
+    finally:
+        event.remove(engine, "after_cursor_execute", after)
+        deleting.join(timeout=20)
+
+    assert errors == []
+    assert (count(engine, "readings"), count(engine, "pages")) == (0, 0)
+
+
+def test_starting_again_discards_the_earlier_text(
+    client: TestClient, engine: Engine, database_url: str, storage: Path
+) -> None:
+    document = upload(client, files.text_pdf("x"))
+    work(engine, database_url, storage)
+    assert count(engine, "pages") == 1
+
+    client.post(f"/documents/{document}/reading", headers=JSON)
+
+    assert count(engine, "pages") == 0

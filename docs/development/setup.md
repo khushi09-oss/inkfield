@@ -43,4 +43,4 @@ Conventional Commits (`feat: ...`). Branches `feat/...`, `fix/...`, `docs/...`, 
 
 ## Later services
 
-The worker will be a second native process from the API codebase. Redis is added only if a decision requires it.
+The worker is a second native process from the API codebase: `uv run python -m inkfield.worker` from `apps/api`. It needs the same settings as the API. Redis is added only if a decision requires it.

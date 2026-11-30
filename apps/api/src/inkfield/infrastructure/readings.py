@@ -70,6 +70,7 @@ def _begin_run(connection: Connection, document_id: uuid.UUID) -> None:
     values = {"status": WAITING, "reason": None, "run_id": run_id, "updated_at": func.now()}
     statement = postgresql.insert(reading_table).values(document_id=document_id, **values)
     connection.execute(statement.on_conflict_do_update(index_elements=["document_id"], set_=values))
+    connection.execute(delete(page_table).where(page_table.c.document_id == document_id))
     jobs.enqueue_reading(connection, document_id, run_id)
 
 
@@ -111,7 +112,7 @@ def get_reading(engine: Engine, document_id: uuid.UUID) -> tuple[Stored | None, 
 class ReadingRecords:
     """The changes a run makes. Each applies only if the run is still the current one.
 
-    Updating the reading row first locks it, so a newer run or a delete waits for the change.
+    The document and reading rows stay locked, so a newer run or a delete waits for the change.
     """
 
     def __init__(self, engine: Engine, reader: str) -> None:
@@ -156,6 +157,13 @@ class ReadingRecords:
     def _change(
         self, connection: Connection, document_id: uuid.UUID, run_id: uuid.UUID, **values: Any
     ) -> bool:
+        # Lock the document before the reading, the order a delete takes them, so that
+        # saving pages and deleting cannot each wait for the other.
+        connection.execute(
+            select(document_table.c.id)
+            .where(document_table.c.id == document_id)
+            .with_for_update(read=True, key_share=True)
+        )
         statement: Update = (
             update(reading_table)
             .where(

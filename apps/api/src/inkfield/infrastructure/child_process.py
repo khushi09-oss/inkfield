@@ -43,6 +43,10 @@ def run(program: list[str], *, timeout: float, memory: int) -> dict[str, Any]:
             timeout=timeout,
             check=True,
             env=_environment(timeout, memory),
+            # Its own process group: Ctrl+C meant for us must not interrupt the reading and
+            # make a good file look unreadable. The child's own deadline still applies.
+            start_new_session=sys.platform != "win32",
+            creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
         )
         reply = json.loads(done.stdout)
     except subprocess.TimeoutExpired as error:

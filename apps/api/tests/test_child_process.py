@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -76,3 +77,23 @@ def test_it_stops_itself_if_nobody_is_waiting(tmp_path: Path) -> None:
     done = subprocess.run(command, env=environment, timeout=30, capture_output=True)  # noqa: S603
 
     assert done.returncode != 0
+
+
+def test_stopping_the_parent_does_not_interrupt_the_child(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+    real = subprocess.run
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy)
+
+    run(program(tmp_path, "return {}"), timeout=30, memory=LIMIT)
+
+    if sys.platform == "win32":
+        assert seen["creationflags"] == subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        assert seen["start_new_session"] is True

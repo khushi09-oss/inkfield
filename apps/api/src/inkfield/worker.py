@@ -1,7 +1,9 @@
 """The worker: a second process that reads documents. Start it with `python -m inkfield.worker`."""
 
 import logging
+import time
 import uuid
+from collections.abc import Callable
 from functools import partial
 
 import procrastinate
@@ -22,6 +24,7 @@ logger = logging.getLogger(__name__)
 # Problems that may pass. Anything else fails at once.
 _PASSING = (OperationalError, StorageUnavailable, OSError)
 _RETRIES = 2  # Three runs in total.
+RESTART_SECONDS = 5.0
 
 
 class TryAgain(Exception):
@@ -79,12 +82,23 @@ def _fail(records: ReadingRecords, document: uuid.UUID, run: uuid.UUID, reason: 
         logger.warning("could not record a failed reading: %s", type(error).__name__)
 
 
+def keep_running(run: Callable[[], None], wait: Callable[[float], None]) -> None:
+    """Run until `run` returns, starting again after a failure such as a database restart."""
+    while True:
+        try:
+            return run()
+        except Exception as error:  # Only its kind: messages can include connection details.
+            logger.error("worker stopped by %s; starting again", type(error).__name__)
+            wait(RESTART_SECONDS)
+
+
 def main() -> None:
     settings = Settings()
     write_log_lines("inkfield", "procrastinate")
     url = settings.database_url.get_secret_value()
     store = FileStore(settings.storage_dir)
-    jobs.run_worker(build_app(make_url(url), make_engine(url), store))
+    engine = make_engine(url)
+    keep_running(lambda: jobs.run_worker(build_app(make_url(url), engine, store)), time.sleep)
 
 
 if __name__ == "__main__":

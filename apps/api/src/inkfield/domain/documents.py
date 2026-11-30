@@ -42,6 +42,7 @@ class Limits:
     max_pages: int
     max_pixels: int
     timeout_seconds: float
+    max_memory_bytes: int = 1024**3  # For the process that reads the file.
 
 
 @dataclass(frozen=True)

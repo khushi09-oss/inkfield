@@ -4,25 +4,37 @@ Jobs are created by name, so the code that creates them does not import the code
 """
 
 import asyncio
+import logging
 import sys
 import uuid
 
 import procrastinate
+import procrastinate.exceptions
 from sqlalchemy import URL, Connection
 
 READ_DOCUMENT = "inkfield.read_document"
+
+logger = logging.getLogger(__name__)
 
 # Creating jobs on a caller's connection needs no connection settings of its own.
 queue = procrastinate.App(connector=procrastinate.PsycopgConnector())
 
 
+class QueueUnavailable(Exception):
+    pass
+
+
 def enqueue_reading(connection: Connection, document_id: uuid.UUID, run_id: uuid.UUID) -> None:
     """Add the job inside the caller's transaction: it exists only if the caller commits."""
-    queue.configure_task(
-        READ_DOCUMENT,
-        # SQLAlchemy's underlying psycopg connection, so both writes share one transaction.
-        connection=connection.connection.driver_connection,
-    ).defer(document_id=str(document_id), run_id=str(run_id))
+    try:
+        queue.configure_task(
+            READ_DOCUMENT,
+            # SQLAlchemy's underlying psycopg connection, so both writes share one transaction.
+            connection=connection.connection.driver_connection,
+        ).defer(document_id=str(document_id), run_id=str(run_id))
+    except procrastinate.exceptions.ConnectorException as error:
+        logger.warning("could not queue a job: %s", type(error).__name__)
+        raise QueueUnavailable from None
 
 
 def worker_app(url: URL) -> procrastinate.App:

@@ -25,6 +25,7 @@ from inkfield.domain.documents import (
     remove_document,
 )
 from inkfield.infrastructure import documents as records
+from inkfield.infrastructure import readings
 from inkfield.infrastructure.inspect_file import inspect
 from inkfield.infrastructure.storage import FileStore, StorageUnavailable
 from inkfield.settings import Settings
@@ -70,7 +71,7 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
                 Upload(temporary, media_type, filename, size, digest),
                 store,
                 partial(inspect, limits=limits),
-                partial(records.add_document, request.app.state.engine),
+                partial(readings.add_document_and_queue, request.app.state.engine),
             )
             logger.info("stored document %s", document.id)
             return document

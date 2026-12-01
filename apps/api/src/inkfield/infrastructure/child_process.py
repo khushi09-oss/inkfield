@@ -71,6 +71,8 @@ def serve(parse: Callable[[], dict[str, Any]]) -> None:
         reply: dict[str, Any] = {"answer": parse()}
     except MemoryError:
         reply = {"failure": "over_memory"}
+    except ImportError:  # Our reader could not load, for example for lack of memory.
+        reply = {"failure": "crashed"}
     except Exception:  # Hostile input can make a parser fail in any way.
         reply = {"failure": "refused"}
     sys.stdout.write(json.dumps(reply))

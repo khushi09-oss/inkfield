@@ -62,6 +62,10 @@ def test_a_parser_error_is_reported(tmp_path: Path) -> None:
     assert failure(tmp_path, "raise ValueError('the document says hello')") == "refused"
 
 
+def test_a_parser_that_cannot_load_is_not_blamed_on_the_file(tmp_path: Path) -> None:
+    assert failure(tmp_path, "import not_installed_library") == "crashed"
+
+
 def test_a_crash_is_reported(tmp_path: Path) -> None:
     assert failure(tmp_path, "os._exit(7)") == "crashed"
 

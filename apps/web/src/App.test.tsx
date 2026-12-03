@@ -327,3 +327,29 @@ test("deletes only after confirming", async () => {
   const [request] = called(`DELETE /api/documents/${PDF.id}`);
   expect(request).toBeDefined();
 });
+
+test("cannot start a second upload by dragging the preview", async () => {
+  routes[readingOf(PHOTO.id)] = reading("needs_ocr");
+  render(<App />);
+
+  await open("photo.png");
+
+  const picture = await screen.findByRole("img", { name: "Original document: photo.png" });
+  expect(picture.getAttribute("draggable")).toBe("false");
+});
+
+test("does not call a new upload missing when the list cannot be refreshed", async () => {
+  routes["GET /api/documents"] = json([]);
+  routes["POST /api/documents"] = () => {
+    routes["GET /api/documents"] = () => new Response("down", { status: 502 });
+    return Response.json(PDF, { status: 201 });
+  };
+  render(<App />);
+  await screen.findByText("No documents yet");
+
+  choose(new File(["%PDF-"], "invoice.pdf", { type: "application/pdf" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Can’t reach Inkfield");
+  expect(await screen.findByRole("link", { name: "All documents" })).toBeDefined();
+  expect(screen.queryByText(/no longer exists/)).toBeNull();
+});

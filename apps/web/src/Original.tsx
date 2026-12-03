@@ -30,6 +30,7 @@ export function Original({ document }: { document: DocumentSummary }) {
       ) : (
         <div className="picture">
           <img
+            draggable={false} // Dragging it onto the page would upload a copy.
             src={url}
             alt={`Original document: ${nameOf(document)}`}
             className={actualSize ? "actual" : undefined}

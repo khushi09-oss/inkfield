@@ -112,7 +112,8 @@ export function App() {
           />
         ) : (
           <p className="hint">
-            {documents ? "This document no longer exists. " : "Loading… "}
+            {/* With a stale list, a missing document may only be a new one. */}
+            {problem ? "" : documents ? "This document no longer exists. " : "Loading… "}
             <a href="#/">All documents</a>
           </p>
         )}

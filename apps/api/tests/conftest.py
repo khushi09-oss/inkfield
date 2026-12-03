@@ -7,7 +7,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, make_url
+from sqlalchemy import Engine, delete, make_url, text
 
 from inkfield.infrastructure.database import make_engine
 from inkfield.infrastructure.documents import document_table
@@ -42,11 +42,13 @@ def migrated(database_url: str) -> Iterator[Engine]:
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("INKFIELD_DATABASE_URL", database_url)
         config = Config(API_ROOT / "alembic.ini")
-        command.upgrade(config, "head")
-        command.downgrade(config, "base")
-        command.upgrade(config, "head")
-        command.check(config)  # The migration matches the table definitions.
-    engine = make_engine(database_url)
+        engine = make_engine(database_url)
+        # The queue's migrations cannot be undone, so start from an empty schema.
+        with engine.begin() as connection:
+            connection.execute(text("DROP SCHEMA public CASCADE"))
+            connection.execute(text("CREATE SCHEMA public"))
+        command.upgrade(config, "heads")
+        command.check(config)  # The migrations match the table definitions.
     yield engine
     engine.dispose()
 
@@ -58,4 +60,5 @@ def engine(migrated: Engine) -> Engine:
         connection.execute(delete(version_table))
         connection.execute(delete(schema_table))
         connection.execute(delete(document_table))
+        connection.execute(text("TRUNCATE procrastinate_jobs CASCADE"))
     return migrated

@@ -6,6 +6,7 @@ from dataclasses import asdict
 from sqlalchemy import (
     BigInteger,
     Column,
+    Connection,
     DateTime,
     Engine,
     Integer,
@@ -40,13 +41,17 @@ class DocumentNotFound(Exception):
     pass
 
 
-def add_document(engine: Engine, new: NewDocument) -> Document:
+def insert_document(connection: Connection, new: NewDocument) -> Document:
     values = asdict(new)
-    with engine.begin() as connection:
-        created = connection.execute(
-            insert(document_table).values(values).returning(document_table.c.created_at)
-        ).scalar_one()
+    created = connection.execute(
+        insert(document_table).values(values).returning(document_table.c.created_at)
+    ).scalar_one()
     return Document(**values, created_at=created)
+
+
+def add_document(engine: Engine, new: NewDocument) -> Document:
+    with engine.begin() as connection:
+        return insert_document(connection, new)
 
 
 def list_documents(engine: Engine) -> list[Document]:

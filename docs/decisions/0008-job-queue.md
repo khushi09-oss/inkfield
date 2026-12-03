@@ -1,6 +1,6 @@
 # ADR 0008: Background job queue
 
-**Status:** Proposed, pending approval
+**Status:** Accepted (2026-11-30)
 
 ## Context
 
@@ -8,16 +8,16 @@ Document processing is slow. Redis and Celery were first proposed. ADR 0007 remo
 
 ## Problem
 
-What runs background jobs on a native Windows setup?
+What runs background jobs on a native Windows setup, and later on Linux?
 
 ## Decision
 
-Proposed: Procrastinate, which queues jobs in PostgreSQL. Nothing is installed.
+Procrastinate, which queues jobs in PostgreSQL. A job can be created in the same transaction as the record it belongs to.
 
 ## Alternatives considered
 
-Celery on Windows with a Redis-compatible server. Celery and Redis inside WSL.
+PgQueuer: also PostgreSQL, but its documentation did not state Windows support. Celery, RQ and Dramatiq: need another service. A queue table of our own: we would own every recovery fault.
 
 ## Consequences
 
-No Redis to run. Procrastinate is only manually tested on Windows, and a worker there cannot shut down gracefully. See https://procrastinate.readthedocs.io/en/main/howto/basics/windows.html
+No Redis to run. The queue's tables have their own migrations, which cannot be undone. Procrastinate is only manually tested on Windows, and a worker there cannot shut down gracefully, so an interrupted job is reported as failed and started again by the user. See https://procrastinate.readthedocs.io/en/stable/howto/basics/windows.html

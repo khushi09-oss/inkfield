@@ -1,5 +1,6 @@
 """Upload, list and delete documents. Logs carry ids and problem codes only."""
 
+import asyncio
 import hashlib
 import logging
 import uuid
@@ -25,6 +26,7 @@ from inkfield.domain.documents import (
     remove_document,
 )
 from inkfield.infrastructure import documents as records
+from inkfield.infrastructure import readings
 from inkfield.infrastructure.inspect_file import inspect
 from inkfield.infrastructure.storage import FileStore, StorageUnavailable
 from inkfield.settings import Settings
@@ -42,6 +44,10 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
         max_pixels=settings.max_image_megapixels * 1_000_000,
         timeout_seconds=settings.check_timeout_seconds,
     )
+
+    # Each check may use its full memory limit, so only two run at once. Waiting happens
+    # here, without holding a thread that other requests need.
+    checks = asyncio.Semaphore(2)
 
     @app.post(
         UPLOAD_PATH,
@@ -65,13 +71,14 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
         temporary = store.new_temp()
         try:
             size, digest = await _receive(request, temporary)
-            document = await run_in_threadpool(
-                accept_upload,
-                Upload(temporary, media_type, filename, size, digest),
-                store,
-                partial(inspect, limits=limits),
-                partial(records.add_document, request.app.state.engine),
-            )
+            async with checks:
+                document = await run_in_threadpool(
+                    accept_upload,
+                    Upload(temporary, media_type, filename, size, digest),
+                    store,
+                    partial(inspect, limits=limits),
+                    partial(readings.add_document_and_queue, request.app.state.engine),
+                )
             logger.info("stored document %s", document.id)
             return document
         finally:

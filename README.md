@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background, through the API. A web page shows whether it can reach the API. OCR for scans and photos, extraction, review and export are not built.
+**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. OCR for scans and photos, extraction, review and export are not built.
 
 ## Problem
 
@@ -55,7 +55,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173. Check the database with `curl.exe http://localhost:8000/health/ready`.
+Open http://localhost:5173 to upload a document and see its text. There is no login: use made-up documents. Check the database with `curl.exe http://localhost:8000/health/ready`.
 
 Save an example schema (from the repository root):
 

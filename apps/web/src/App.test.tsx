@@ -1,30 +1,355 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+
+const PDF = {
+  id: "11111111-1111-1111-1111-111111111111",
+  filename: "invoice.pdf",
+  media_type: "application/pdf",
+  size_bytes: 2048,
+  page_count: 2,
+  created_at: "2026-12-03T10:00:00Z",
+  reading_status: "done",
+};
+const PHOTO = {
+  id: "22222222-2222-2222-2222-222222222222",
+  filename: "photo.png",
+  media_type: "image/png",
+  size_bytes: 3_145_728,
+  page_count: 1,
+  created_at: "2026-12-03T11:00:00Z",
+  reading_status: "needs_ocr",
+};
+
+type Reply = () => Response | Promise<Response>;
+let routes: Record<string, Reply>;
+let calls: { route: string; init: RequestInit | undefined }[];
+
+const json =
+  (body: unknown, status = 200): Reply =>
+  () =>
+    Response.json(body, { status });
+const reading = (status: string, extra: object = {}) =>
+  json({ status, reason: null, pages: [], ...extra });
+const readingOf = (id: string) => `GET /api/documents/${id}/reading`;
+const called = (route: string) => calls.filter((call) => call.route === route);
+
+beforeEach(() => {
+  calls = [];
+  routes = { "GET /api/documents": json([PDF, PHOTO]) };
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    const route = `${init?.method ?? "GET"} ${url}`;
+    calls.push({ route, init });
+    const reply = routes[route];
+    if (!reply) throw new Error(`unexpected request: ${route}`);
+    return reply();
+  });
+});
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.location.hash = "";
 });
 
-test("shows that the API is reachable", async () => {
-  const fetchMock = vi.fn().mockResolvedValue(Response.json({ status: "ok" }));
-  vi.stubGlobal("fetch", fetchMock);
+async function open(name: string) {
+  fireEvent.click(await screen.findByRole("link", { name }));
+}
+
+const listed = () => screen.findByRole("link", { name: "invoice.pdf" });
+const rows = () => screen.getAllByRole("row").slice(1); // Without the header row.
+
+function choose(file: File) {
+  fireEvent.change(screen.getByLabelText("Upload a document"), { target: { files: [file] } });
+}
+
+test("lists documents, newest first, with their status", async () => {
+  render(<App />);
+  await listed();
+
+  expect(rows().map((row) => row.textContent)).toEqual([
+    expect.stringContaining("photo.png"),
+    expect.stringContaining("invoice.pdf"),
+  ]);
+  expect(rows()[0]?.textContent).toContain("Needs scan reading");
+  expect(rows()[1]?.textContent).toContain("Read");
+});
+
+test("searches by name and filters by status", async () => {
+  render(<App />);
+  await listed();
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "PHOTO" } });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]?.textContent).toContain("photo.png");
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read (1)" }));
+  expect(rows()[0]?.textContent).toContain("invoice.pdf");
+
+  fireEvent.click(screen.getByRole("button", { name: "In progress (0)" }));
+  expect(screen.getByText("No documents match.")).toBeDefined();
+});
+
+test("updates the list while a document is being read", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  routes["GET /api/documents"] = json([{ ...PDF, reading_status: "waiting" }]);
+  render(<App />);
+  await listed();
+  expect(rows()[0]?.textContent).toContain("Waiting");
+
+  routes["GET /api/documents"] = json([PDF]);
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(rows()[0]?.textContent).not.toContain("Waiting");
+
+  const after = called("GET /api/documents").length;
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(called("GET /api/documents")).toHaveLength(after);
+});
+
+test("offers an upload when there are no documents", async () => {
+  routes["GET /api/documents"] = json([]);
 
   render(<App />);
 
-  expect(await screen.findByText("API: connected")).toBeDefined();
-  expect(fetchMock).toHaveBeenCalledWith("/api/health");
+  expect(await screen.findByText("No documents yet")).toBeDefined();
+  expect(screen.getByText(/Drop a file here/)).toBeDefined();
+});
+
+test("shows the original PDF beside its text, and goes back", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  const frame = await screen.findByTitle("Original document");
+  expect(frame.getAttribute("src")).toBe(`/api/documents/${PDF.id}/file#navpanes=0&view=FitH`);
+
+  fireEvent.click(screen.getByRole("link", { name: "All documents" }));
+  expect(await screen.findByRole("table")).toBeDefined();
+});
+
+test("shows an original photo as a picture", async () => {
+  routes[readingOf(PHOTO.id)] = reading("needs_ocr");
+  render(<App />);
+
+  await open("photo.png");
+
+  const picture = await screen.findByRole("img", { name: "Original document: photo.png" });
+  expect(picture.getAttribute("src")).toBe(`/api/documents/${PHOTO.id}/file`);
+});
+
+test("uploads a dropped file", async () => {
+  routes["POST /api/documents"] = json(PDF, 201);
+  routes[readingOf(PDF.id)] = reading("waiting");
+  render(<App />);
+  await listed();
+  const file = new File(["%PDF-"], "invoice.pdf", { type: "application/pdf" });
+
+  fireEvent.drop(screen.getByRole("main"), { dataTransfer: { files: [file], types: ["Files"] } });
+
+  expect(await screen.findByRole("heading", { name: "invoice.pdf" })).toBeDefined();
+  expect(called("POST /api/documents")[0]?.init?.body).toBe(file);
+});
+
+test("takes one dropped file at a time", async () => {
+  render(<App />);
+  await listed();
+  const file = new File(["%PDF-"], "a.pdf", { type: "application/pdf" });
+
+  fireEvent.drop(screen.getByRole("main"), {
+    dataTransfer: { files: [file, file], types: ["Files"] },
+  });
+
+  expect((await screen.findByRole("alert")).textContent).toContain("one file at a time");
+  expect(called("POST /api/documents")).toHaveLength(0);
 });
 
 test.each([
   ["the request fails", () => Promise.reject(new TypeError("network down"))],
-  ["the server errors", () => Promise.resolve(new Response("oops", { status: 502 }))],
-  ["the body is unexpected", () => Promise.resolve(Response.json({ hello: "world" }))],
-])("shows that the API is unreachable when %s", async (_name, reply) => {
-  vi.stubGlobal("fetch", vi.fn(reply));
+  ["the server errors", () => new Response("oops", { status: 502 })],
+  ["the body is unexpected", () => Response.json({ hello: "world" })],
+])("says so and can retry when %s", async (_name, reply: Reply) => {
+  routes["GET /api/documents"] = reply;
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toContain("Can’t reach Inkfield");
 
+  routes["GET /api/documents"] = json([PDF]);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await listed()).toBeDefined();
+});
+
+test("shows the text of each page", async () => {
+  routes[readingOf(PDF.id)] = reading("done", {
+    pages: [
+      { number: 1, text: "<b>Total 250</b>", has_text: true },
+      { number: 2, text: "", has_text: false },
+    ],
+  });
   render(<App />);
 
-  expect(await screen.findByText("API: not reachable")).toBeDefined();
+  await open("invoice.pdf");
+
+  // Shown as written, never as HTML.
+  expect(await screen.findByText("<b>Total 250</b>")).toBeDefined();
+  expect(screen.getByText(/No text found on this page/)).toBeDefined();
+});
+
+test("explains that scans and photos cannot be read yet", async () => {
+  routes[readingOf(PHOTO.id)] = reading("needs_ocr");
+  render(<App />);
+
+  await open("photo.png");
+
+  expect(await screen.findByText(/scan or photo/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Read again" })).toBeNull();
+});
+
+test("explains a failure and reads again", async () => {
+  routes[readingOf(PDF.id)] = reading("failed", { reason: "timed_out" });
+  routes[`POST /api/documents/${PDF.id}/reading`] = reading("waiting");
+  render(<App />);
+  await open("invoice.pdf");
+  expect(await screen.findByText(/took too long/)).toBeDefined();
+
+  routes[readingOf(PDF.id)] = reading("done", {
+    pages: [{ number: 1, text: "second try", has_text: true }],
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+  expect(await screen.findByText("second try")).toBeDefined();
+  const [post] = called(`POST /api/documents/${PDF.id}/reading`);
+  expect(post?.init?.headers).toEqual({ "Content-Type": "application/json" });
+});
+
+test("keeps checking while waiting, and warns when it takes long", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  routes[readingOf(PDF.id)] = reading("waiting");
+  render(<App />);
+  await open("invoice.pdf");
+  expect(await screen.findByText("Waiting to be read.")).toBeDefined();
+  expect(screen.queryByText(/helper may not be running/)).toBeNull();
+
+  await act(() => vi.advanceTimersByTimeAsync(18_000));
+  expect(screen.getByText(/helper may not be running/)).toBeDefined();
+
+  routes[readingOf(PDF.id)] = reading("done", {
+    pages: [{ number: 1, text: "arrived", has_text: true }],
+  });
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(screen.getByText("arrived")).toBeDefined();
+
+  const after = called(readingOf(PDF.id)).length;
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(called(readingOf(PDF.id))).toHaveLength(after);
+});
+
+test("uploads a file and opens it", async () => {
+  routes["GET /api/documents"] = json([]);
+  const added = { ...PDF, filename: "bill ü.pdf" };
+  routes["POST /api/documents"] = () => {
+    routes["GET /api/documents"] = json([added]);
+    return Response.json(added, { status: 201 });
+  };
+  routes[readingOf(PDF.id)] = reading("waiting");
+  render(<App />);
+  await screen.findByText("No documents yet");
+
+  const file = new File(["%PDF-"], "bill ü.pdf", { type: "application/pdf" });
+  choose(file);
+
+  expect(await screen.findByRole("heading", { name: "bill ü.pdf" })).toBeDefined();
+  const [post] = called("POST /api/documents");
+  expect(post?.init?.body).toBe(file);
+  expect(post?.init?.headers).toEqual({
+    "Content-Type": "application/pdf",
+    "X-Filename": "bill%20%C3%BC.pdf",
+  });
+});
+
+test("shows why the server refused a file", async () => {
+  routes["POST /api/documents"] = json(
+    {
+      problems: [
+        { location: "file", code: "damaged_file", message: "The file could not be read." },
+      ],
+    },
+    422,
+  );
+  render(<App />);
+  await listed();
+
+  choose(new File(["x"], "broken.pdf", { type: "application/pdf" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("The file could not be read.");
+});
+
+test("says when a file is too large", async () => {
+  routes["POST /api/documents"] = () => new Response("Content Too Large", { status: 413 });
+  render(<App />);
+  await listed();
+
+  choose(new File(["x"], "huge.pdf", { type: "application/pdf" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("too large");
+});
+
+test("does not send a file of the wrong type", async () => {
+  render(<App />);
+  await listed();
+
+  choose(new File(["x"], "notes.txt", { type: "text/plain" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("PDF, JPEG or PNG");
+  expect(called("POST /api/documents")).toHaveLength(0);
+});
+
+test("deletes only after confirming", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[`DELETE /api/documents/${PDF.id}`] = () => {
+    routes["GET /api/documents"] = json([PHOTO]);
+    return new Response(null, { status: 204 });
+  };
+  render(<App />);
+  await open("invoice.pdf");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+  expect(called(`DELETE /api/documents/${PDF.id}`)).toHaveLength(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+
+  expect(await screen.findByRole("link", { name: "photo.png" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: "invoice.pdf" })).toBeNull();
+  const [request] = called(`DELETE /api/documents/${PDF.id}`);
+  expect(request).toBeDefined();
+});
+
+test("cannot start a second upload by dragging the preview", async () => {
+  routes[readingOf(PHOTO.id)] = reading("needs_ocr");
+  render(<App />);
+
+  await open("photo.png");
+
+  const picture = await screen.findByRole("img", { name: "Original document: photo.png" });
+  expect(picture.getAttribute("draggable")).toBe("false");
+});
+
+test("does not call a new upload missing when the list cannot be refreshed", async () => {
+  routes["GET /api/documents"] = json([]);
+  routes["POST /api/documents"] = () => {
+    routes["GET /api/documents"] = () => new Response("down", { status: 502 });
+    return Response.json(PDF, { status: 201 });
+  };
+  render(<App />);
+  await screen.findByText("No documents yet");
+
+  choose(new File(["%PDF-"], "invoice.pdf", { type: "application/pdf" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Can’t reach Inkfield");
+  expect(await screen.findByRole("link", { name: "All documents" })).toBeDefined();
+  expect(screen.queryByText(/no longer exists/)).toBeNull();
 });

@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     Column,
+    ColumnElement,
     Connection,
     DateTime,
     Engine,
@@ -91,11 +92,24 @@ def request_reading(engine: Engine, document_id: uuid.UUID) -> None:
         raise DocumentNotFound from error
 
 
+def _age() -> ColumnElement[Any]:
+    return func.extract("epoch", func.now() - reading_table.c.updated_at)
+
+
+def all_stored(engine: Engine) -> dict[uuid.UUID, Stored]:
+    """The recorded state of every reading, for the document list."""
+    columns = reading_table.c
+    with engine.connect() as connection:
+        rows = connection.execute(
+            select(columns.document_id, columns.status, columns.reason, _age())
+        )
+        return {row[0]: Stored(row[1], row[2], float(row[3])) for row in rows}
+
+
 def get_reading(engine: Engine, document_id: uuid.UUID) -> tuple[Stored | None, list[Page]]:
-    age = func.extract("epoch", func.now() - reading_table.c.updated_at)
     with engine.connect() as connection:
         row = connection.execute(
-            select(reading_table.c.status, reading_table.c.reason, age).where(
+            select(reading_table.c.status, reading_table.c.reason, _age()).where(
                 reading_table.c.document_id == document_id
             )
         ).one_or_none()

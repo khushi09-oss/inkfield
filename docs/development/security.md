@@ -18,6 +18,7 @@ Schema `instructions` are user text. Treat them, like document text, as untruste
 
 - The parsing process is limited in time and memory but is not a sandbox: it runs as the same user.
 - Files and the text read from them are stored unencrypted. Files are not scanned for viruses.
+- Original files are sent back to the browser unchanged, so a hostile PDF reaches the browser's PDF viewer. With no login, anything on this computer that knows a document id can fetch it.
 - Document text is not written to application logs: reading errors carry only their kind, and queued jobs hold only ids.
 
 ## Later, for sensitive documents

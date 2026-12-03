@@ -9,11 +9,14 @@ Checking runs in a separate process with a time limit and a memory limit (1 GB b
 | Request | Does |
 |---|---|
 | `POST /documents` | uploads one file (201) |
-| `GET /documents` | lists records, newest first |
+| `GET /documents` | lists records, newest first, each with its `reading_status` |
 | `GET /documents/{id}` | one record |
+| `GET /documents/{id}/file` | the original file, unchanged, for showing in the web page |
 | `DELETE /documents/{id}` | removes the file and the record (204) |
 
-The upload body is the file itself, not a web form, with `Content-Type` `application/pdf`, `image/jpeg` or `image/png`. The original name is optional: `X-Filename`, percent-encoded UTF-8. It is a label only. There is no download endpoint.
+The upload body is the file itself, not a web form, with `Content-Type` `application/pdf`, `image/jpeg` or `image/png`. The original name is optional: `X-Filename`, percent-encoded UTF-8. It is a label only.
+
+The file is untrusted when sent back: its type is the one checked at upload (`nosniff`), other sites may not embed it (`Cross-Origin-Resource-Policy`), it is not cached, and images carry a policy that lets nothing run. A PDF may only be framed by Inkfield's own page and is shown by the browser's PDF viewer.
 
 ```powershell
 curl.exe -X POST http://localhost:8000/documents -H "Content-Type: application/pdf" -H "X-Filename: sample.pdf" --data-binary "@sample.pdf"
@@ -40,7 +43,7 @@ The defaults are estimates, not measured on real documents. Restart the server a
 - Every encrypted PDF is refused, including ones that open without a password.
 - The checking process is not given the API's settings or database credentials as environment variables, but it runs as the same user.
 - Images are not decoded, so a damaged image with a good header can be accepted.
-- Scripts or attachments inside a PDF are stored but never run or served. There is no virus scan.
+- Scripts or attachments inside a PDF are never run by Inkfield, but the file is shown unchanged in the browser's PDF viewer. There is no virus scan.
 - HEIC and TIFF are not accepted.
 
 ## Storage

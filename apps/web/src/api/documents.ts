@@ -7,6 +7,11 @@ export type DocumentSummary = {
   created_at: string;
 };
 
+/** A document in the list also says where its reading stands. */
+export type ListedDocument = DocumentSummary & { reading_status: ReadingStatus };
+
+export const fileUrl = (id: string) => `/api/documents/${id}/file`;
+
 export type ReadingStatus = "not_started" | "waiting" | "reading" | "done" | "needs_ocr" | "failed";
 
 export type Page = { number: number; text: string; has_text: boolean };
@@ -53,7 +58,7 @@ const isDocument = (body: unknown) => typeof body === "object" && body !== null 
 const isReading = (body: unknown) =>
   typeof body === "object" && body !== null && "status" in body && "pages" in body;
 
-export async function listDocuments(): Promise<DocumentSummary[]> {
+export async function listDocuments(): Promise<ListedDocument[]> {
   return readJson(
     await send("/documents"),
     (body) => Array.isArray(body) && body.every(isDocument),

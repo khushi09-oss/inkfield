@@ -4,13 +4,14 @@ import asyncio
 import hashlib
 import logging
 import uuid
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Header, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.requests import ClientDisconnect
 
 from inkfield.api.errors import Problem, Problems, problems_response
@@ -24,7 +25,9 @@ from inkfield.domain.documents import (
     accept_upload,
     clean_filename,
     remove_document,
+    stored_name,
 )
+from inkfield.domain.reading import ReadLimits, Stored, describe
 from inkfield.infrastructure import documents as records
 from inkfield.infrastructure import readings
 from inkfield.infrastructure.inspect_file import inspect
@@ -85,13 +88,30 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
             _discard(temporary)
 
     @app.get(UPLOAD_PATH, tags=["documents"])
-    def list_all(request: Request) -> list[Document]:
+    def list_all(request: Request) -> list[ListedDocument]:
         # No pagination yet.
-        return records.list_documents(request.app.state.engine)
+        engine = request.app.state.engine
+        documents = records.list_documents(engine)
+        stored = readings.all_stored(engine)
+        return [_listed(document, stored.get(document.id)) for document in documents]
 
     @app.get(UPLOAD_PATH + "/{document_id}", tags=["documents"], responses={404: {}})
     def one(document_id: uuid.UUID, request: Request) -> Document:
         return records.get_document(request.app.state.engine, document_id)
+
+    @app.get(
+        UPLOAD_PATH + "/{document_id}/file",
+        tags=["documents"],
+        response_class=FileResponse,
+        responses={404: {}, 503: {}},
+    )
+    def original(document_id: uuid.UUID, request: Request) -> FileResponse:
+        """The uploaded file, unchanged. It is untrusted: see the headers."""
+        document = records.get_document(request.app.state.engine, document_id)
+        path = store.find(stored_name(document.id, document.media_type))
+        if path is None:
+            raise records.DocumentNotFound
+        return FileResponse(path, media_type=document.media_type, headers=_headers(document))
 
     @app.delete(
         UPLOAD_PATH + "/{document_id}",
@@ -127,6 +147,31 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
 
 
 _BINARY: dict[str, Any] = {"type": "string", "format": "binary"}
+
+
+@dataclass(frozen=True)
+class ListedDocument(Document):
+    reading_status: str
+
+
+def _listed(document: Document, stored: Stored | None) -> ListedDocument:
+    status = describe(document.media_type, stored, [], ReadLimits()).status
+    return ListedDocument(**asdict(document), reading_status=status)
+
+
+def _headers(document: Document) -> dict[str, str]:
+    """Keep the browser to the type we checked, and keep other sites out."""
+    # A stricter policy stops the browser's own PDF viewer from showing the file.
+    policy = "frame-ancestors 'self'"
+    if document.media_type != "application/pdf":
+        policy = "default-src 'none'; sandbox; frame-ancestors 'none'"
+    return {
+        "Content-Disposition": "inline",
+        "Content-Security-Policy": policy,
+        "X-Content-Type-Options": "nosniff",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "Cache-Control": "no-store",
+    }
 
 
 def _discard(temporary: Path) -> None:

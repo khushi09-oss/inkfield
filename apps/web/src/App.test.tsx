@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 
@@ -9,6 +9,7 @@ const PDF = {
   size_bytes: 2048,
   page_count: 2,
   created_at: "2026-12-03T10:00:00Z",
+  reading_status: "done",
 };
 const PHOTO = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -17,6 +18,7 @@ const PHOTO = {
   size_bytes: 3_145_728,
   page_count: 1,
   created_at: "2026-12-03T11:00:00Z",
+  reading_status: "needs_ocr",
 };
 
 type Reply = () => Response | Promise<Response>;
@@ -48,35 +50,120 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.location.hash = "";
 });
 
 async function open(name: string) {
-  fireEvent.click(await screen.findByRole("button", { name: new RegExp(name) }));
+  fireEvent.click(await screen.findByRole("link", { name }));
 }
+
+const listed = () => screen.findByRole("link", { name: "invoice.pdf" });
+const rows = () => screen.getAllByRole("row").slice(1); // Without the header row.
 
 function choose(file: File) {
   fireEvent.change(screen.getByLabelText("Upload a document"), { target: { files: [file] } });
 }
 
-test("lists documents, newest first", async () => {
+test("lists documents, newest first, with their status", async () => {
   render(<App />);
+  await listed();
 
-  const list = await screen.findByRole("list", { name: "Documents" });
-  const items = within(list).getAllByRole("listitem");
-
-  expect(items.map((item) => item.textContent)).toEqual([
+  expect(rows().map((row) => row.textContent)).toEqual([
     expect.stringContaining("photo.png"),
     expect.stringContaining("invoice.pdf"),
   ]);
-  expect(items[1]?.textContent).toContain("2 pages");
+  expect(rows()[0]?.textContent).toContain("Needs scan reading");
+  expect(rows()[1]?.textContent).toContain("Read");
 });
 
-test("says what to do when there are no documents", async () => {
+test("searches by name and filters by status", async () => {
+  render(<App />);
+  await listed();
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "PHOTO" } });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]?.textContent).toContain("photo.png");
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Read (1)" }));
+  expect(rows()[0]?.textContent).toContain("invoice.pdf");
+
+  fireEvent.click(screen.getByRole("button", { name: "In progress (0)" }));
+  expect(screen.getByText("No documents match.")).toBeDefined();
+});
+
+test("updates the list while a document is being read", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  routes["GET /api/documents"] = json([{ ...PDF, reading_status: "waiting" }]);
+  render(<App />);
+  await listed();
+  expect(rows()[0]?.textContent).toContain("Waiting");
+
+  routes["GET /api/documents"] = json([PDF]);
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(rows()[0]?.textContent).not.toContain("Waiting");
+
+  const after = called("GET /api/documents").length;
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(called("GET /api/documents")).toHaveLength(after);
+});
+
+test("offers an upload when there are no documents", async () => {
   routes["GET /api/documents"] = json([]);
 
   render(<App />);
 
-  expect(await screen.findByText(/No documents yet/)).toBeDefined();
+  expect(await screen.findByText("No documents yet")).toBeDefined();
+  expect(screen.getByText(/Drop a file here/)).toBeDefined();
+});
+
+test("shows the original PDF beside its text, and goes back", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  const frame = await screen.findByTitle("Original document");
+  expect(frame.getAttribute("src")).toBe(`/api/documents/${PDF.id}/file#navpanes=0&view=FitH`);
+
+  fireEvent.click(screen.getByRole("link", { name: "All documents" }));
+  expect(await screen.findByRole("table")).toBeDefined();
+});
+
+test("shows an original photo as a picture", async () => {
+  routes[readingOf(PHOTO.id)] = reading("needs_ocr");
+  render(<App />);
+
+  await open("photo.png");
+
+  const picture = await screen.findByRole("img", { name: "Original document: photo.png" });
+  expect(picture.getAttribute("src")).toBe(`/api/documents/${PHOTO.id}/file`);
+});
+
+test("uploads a dropped file", async () => {
+  routes["POST /api/documents"] = json(PDF, 201);
+  routes[readingOf(PDF.id)] = reading("waiting");
+  render(<App />);
+  await listed();
+  const file = new File(["%PDF-"], "invoice.pdf", { type: "application/pdf" });
+
+  fireEvent.drop(screen.getByRole("main"), { dataTransfer: { files: [file], types: ["Files"] } });
+
+  expect(await screen.findByRole("heading", { name: "invoice.pdf" })).toBeDefined();
+  expect(called("POST /api/documents")[0]?.init?.body).toBe(file);
+});
+
+test("takes one dropped file at a time", async () => {
+  render(<App />);
+  await listed();
+  const file = new File(["%PDF-"], "a.pdf", { type: "application/pdf" });
+
+  fireEvent.drop(screen.getByRole("main"), {
+    dataTransfer: { files: [file, file], types: ["Files"] },
+  });
+
+  expect((await screen.findByRole("alert")).textContent).toContain("one file at a time");
+  expect(called("POST /api/documents")).toHaveLength(0);
 });
 
 test.each([
@@ -91,7 +178,7 @@ test.each([
   routes["GET /api/documents"] = json([PDF]);
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByRole("button", { name: /invoice\.pdf/ })).toBeDefined();
+  expect(await listed()).toBeDefined();
 });
 
 test("shows the text of each page", async () => {
@@ -162,10 +249,13 @@ test("keeps checking while waiting, and warns when it takes long", async () => {
 test("uploads a file and opens it", async () => {
   routes["GET /api/documents"] = json([]);
   const added = { ...PDF, filename: "bill ü.pdf" };
-  routes["POST /api/documents"] = json(added, 201);
+  routes["POST /api/documents"] = () => {
+    routes["GET /api/documents"] = json([added]);
+    return Response.json(added, { status: 201 });
+  };
   routes[readingOf(PDF.id)] = reading("waiting");
   render(<App />);
-  await screen.findByText(/No documents yet/);
+  await screen.findByText("No documents yet");
 
   const file = new File(["%PDF-"], "bill ü.pdf", { type: "application/pdf" });
   choose(file);
@@ -189,7 +279,7 @@ test("shows why the server refused a file", async () => {
     422,
   );
   render(<App />);
-  await screen.findByRole("button", { name: /invoice\.pdf/ });
+  await listed();
 
   choose(new File(["x"], "broken.pdf", { type: "application/pdf" }));
 
@@ -199,7 +289,7 @@ test("shows why the server refused a file", async () => {
 test("says when a file is too large", async () => {
   routes["POST /api/documents"] = () => new Response("Content Too Large", { status: 413 });
   render(<App />);
-  await screen.findByRole("button", { name: /invoice\.pdf/ });
+  await listed();
 
   choose(new File(["x"], "huge.pdf", { type: "application/pdf" }));
 
@@ -208,7 +298,7 @@ test("says when a file is too large", async () => {
 
 test("does not send a file of the wrong type", async () => {
   render(<App />);
-  await screen.findByRole("button", { name: /invoice\.pdf/ });
+  await listed();
 
   choose(new File(["x"], "notes.txt", { type: "text/plain" }));
 
@@ -218,7 +308,10 @@ test("does not send a file of the wrong type", async () => {
 
 test("deletes only after confirming", async () => {
   routes[readingOf(PDF.id)] = reading("done");
-  routes[`DELETE /api/documents/${PDF.id}`] = () => new Response(null, { status: 204 });
+  routes[`DELETE /api/documents/${PDF.id}`] = () => {
+    routes["GET /api/documents"] = json([PHOTO]);
+    return new Response(null, { status: 204 });
+  };
   render(<App />);
   await open("invoice.pdf");
 
@@ -229,8 +322,8 @@ test("deletes only after confirming", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
 
-  expect(await screen.findByText(/Choose a document/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /invoice\.pdf/ })).toBeNull();
+  expect(await screen.findByRole("link", { name: "photo.png" })).toBeDefined();
+  expect(screen.queryByRole("link", { name: "invoice.pdf" })).toBeNull();
   const [request] = called(`DELETE /api/documents/${PDF.id}`);
   expect(request).toBeDefined();
 });

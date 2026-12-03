@@ -1,14 +1,33 @@
-import type { DocumentSummary, Reading } from "./api/documents";
+import type { DocumentSummary, Reading, ReadingStatus } from "./api/documents";
 
 export const nameOf = (document: DocumentSummary) => document.filename ?? "Unnamed document";
 
-export function details(document: DocumentSummary): string {
-  const kind = document.media_type === "application/pdf" ? "PDF" : "Image";
-  const pages = document.page_count === 1 ? "1 page" : `${document.page_count} pages`;
+export const kindOf = (document: DocumentSummary) =>
+  document.media_type === "application/pdf" ? "PDF" : "Image";
+
+export function sizeOf(document: DocumentSummary): string {
   const kilobytes = Math.max(1, Math.round(document.size_bytes / 1024));
-  const size = kilobytes < 1024 ? `${kilobytes} KB` : `${(kilobytes / 1024).toFixed(1)} MB`;
-  return `${kind}, ${pages}, ${size}`;
+  return kilobytes < 1024 ? `${kilobytes} KB` : `${(kilobytes / 1024).toFixed(1)} MB`;
 }
+
+export const addedOn = (document: DocumentSummary) =>
+  new Date(document.created_at).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+
+/** The short label on a status tag. */
+export const STATUS_LABELS: Record<ReadingStatus, string> = {
+  not_started: "Not read",
+  waiting: "Waiting",
+  reading: "Reading",
+  done: "Read",
+  needs_ocr: "Needs scan reading",
+  failed: "Failed",
+};
+
+export const inProgress = (status: ReadingStatus) => status === "waiting" || status === "reading";
 
 const FAILURES: Record<string, string> = {
   damaged_file: "The file seems to be damaged.",
@@ -26,13 +45,13 @@ const FAILURES: Record<string, string> = {
 export function explainStatus(reading: Reading): string {
   switch (reading.status) {
     case "not_started":
-      return "Not read yet.";
+      return "This document has not been read yet.";
     case "waiting":
       return "Waiting to be read.";
     case "reading":
-      return "Reading now.";
+      return "Reading your document.";
     case "done":
-      return "Read.";
+      return "The text below was read from this document.";
     case "needs_ocr":
       return "This is a scan or photo. Reading those is not built yet.";
     case "failed":

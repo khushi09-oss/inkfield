@@ -1,54 +1,48 @@
-import { useCallback, useEffect, useState, type ChangeEvent } from "react";
-import {
-  ACCEPTED_TYPES,
-  listDocuments,
-  uploadDocument,
-  type DocumentSummary,
-} from "./api/documents";
-import { DocumentView } from "./DocumentView";
-import { details, nameOf } from "./describe";
+import { useState, useSyncExternalStore, type DragEvent } from "react";
+import { ACCEPTED_TYPES, uploadDocument } from "./api/documents";
+import { Library } from "./Library";
+import { Review } from "./Review";
+import { UploadButton } from "./UploadButton";
+import { useDocuments } from "./useDocuments";
 
-const newestFirst = (documents: DocumentSummary[]) =>
-  [...documents].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+// The open document is kept in the address, so the browser's Back button works.
+function useOpenId(): string | null {
+  const hash = useSyncExternalStore(
+    (changed) => {
+      window.addEventListener("hashchange", changed);
+      return () => window.removeEventListener("hashchange", changed);
+    },
+    () => window.location.hash,
+  );
+  return /^#\/documents\/([0-9a-f-]+)$/.exec(hash)?.[1] ?? null;
+}
+
+const show = (id: string | null) => {
+  window.location.hash = id ? `/documents/${id}` : "/";
+};
+
+const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
 
 export function App() {
-  const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [listProblem, setListProblem] = useState<string | null>(null);
+  const openId = useOpenId();
+  const { documents, problem, load } = useDocuments(openId === null);
   const [uploadProblem, setUploadProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
 
-  const load = useCallback(
-    () =>
-      listDocuments().then(
-        (found) => {
-          setDocuments(newestFirst(found));
-          setListProblem(null);
-        },
-        (error: Error) => setListProblem(error.message),
-      ),
-    [],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function upload(event: ChangeEvent<HTMLInputElement>) {
-    const input = event.target;
-    const file = input.files?.[0];
-    if (!file) return;
-    input.value = ""; // So the same file can be chosen again.
+  async function upload(files: File[]) {
+    const [file, ...more] = files;
+    if (!file || uploading) return;
     setUploadProblem(null);
+    if (more.length > 0) return setUploadProblem("Upload one file at a time.");
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setUploadProblem("Choose a PDF, JPEG or PNG file.");
-      return;
+      return setUploadProblem("Choose a PDF, JPEG or PNG file.");
     }
     setUploading(true);
     try {
       const added = await uploadDocument(file);
-      setDocuments((current) => newestFirst([added, ...(current ?? [])]));
-      setSelected(added.id);
+      await load();
+      show(added.id);
     } catch (error) {
       setUploadProblem((error as Error).message);
     } finally {
@@ -56,79 +50,73 @@ export function App() {
     }
   }
 
-  const open = documents?.find((document) => document.id === selected);
+  const open = documents?.find((document) => document.id === openId);
 
   return (
-    <>
-      <header className="top">
-        <h1>Inkfield</h1>
-        <label className={uploading ? "upload busy" : "upload"}>
-          <span aria-hidden="true">{uploading ? "Uploading…" : "Upload a document"}</span>
-          <input
-            type="file"
-            aria-label="Upload a document"
-            accept={ACCEPTED_TYPES.join(",")}
-            onChange={upload}
-            disabled={uploading}
-          />
-        </label>
-      </header>
-
-      {uploadProblem && (
-        <p role="alert" className="problem banner">
-          {uploadProblem}
-        </p>
-      )}
-
-      <main className="desk">
-        <nav aria-label="Your documents">
-          {listProblem && (
-            <div role="alert" className="problem">
-              <p>{listProblem}</p>
-              <button type="button" onClick={() => void load()}>
-                Try again
-              </button>
-            </div>
-          )}
-          {documents === null && !listProblem && <p className="hint">Loading documents…</p>}
-          {documents?.length === 0 && (
-            <p className="hint">No documents yet. Upload a PDF, JPEG or PNG to start.</p>
-          )}
-          {documents && documents.length > 0 && (
-            <ul aria-label="Documents" className="documents">
-              {documents.map((document) => (
-                <li key={document.id}>
-                  <button
-                    type="button"
-                    aria-current={document.id === selected ? "true" : undefined}
-                    onClick={() => setSelected(document.id)}
-                  >
-                    <bdi className="name">{nameOf(document)}</bdi>
-                    <span className="details">{details(document)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+    <div className="shell">
+      <div className="sidebar">
+        <a href="#/" className="brand">
+          Inkfield
+        </a>
+        <nav aria-label="Main">
+          <a href="#/" aria-current="page">
+            Documents
+          </a>
         </nav>
+        <p className="warning">Test copy without logins. Use made-up documents only.</p>
+      </div>
 
-        <div className="reader">
-          {open ? (
-            <DocumentView
-              key={open.id}
-              document={open}
-              onDeleted={() => {
-                setDocuments((current) => (current ?? []).filter((d) => d.id !== open.id));
-                setSelected(null);
-              }}
-            />
-          ) : (
-            <p className="hint">Choose a document to see the text read from it.</p>
-          )}
-        </div>
+      <main
+        className={dragging ? "dragging" : undefined}
+        // Without preventDefault the browser would leave the page and open the file.
+        onDragOver={(event) => {
+          if (!carriesFiles(event)) return;
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(event) => {
+          if (!carriesFiles(event)) return;
+          event.preventDefault();
+          setDragging(false);
+          void upload(Array.from(event.dataTransfer.files));
+        }}
+      >
+        {uploadProblem && (
+          <p role="alert" className="notice problem">
+            {uploadProblem}
+          </p>
+        )}
+        {problem && (
+          <div role="alert" className="notice problem">
+            <p>{problem}</p>
+            <button type="button" className="button" onClick={() => void load()}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {problem && documents === null ? null : openId === null ? (
+          <Library
+            documents={documents}
+            upload={<UploadButton uploading={uploading} onFiles={(f) => void upload(f)} />}
+          />
+        ) : open ? (
+          <Review
+            key={open.id}
+            document={open}
+            // Refreshed first, so the deleted document does not flash up in the list.
+            onDeleted={() => void load().then(() => show(null))}
+          />
+        ) : (
+          <p className="hint">
+            {documents ? "This document no longer exists. " : "Loading… "}
+            <a href="#/">All documents</a>
+          </p>
+        )}
       </main>
-
-      <footer>Test copy without logins. Use made-up documents only.</footer>
-    </>
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload, list, reading and delete; schemas are managed through the API. OCR for scans and photos, extraction, review and export are not built.
+**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. OCR for scans and photos, extraction, review and export are not built.
 
 ## Problem
 

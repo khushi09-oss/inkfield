@@ -6,7 +6,7 @@ Only the parts marked **implemented** exist. Everything else is planned.
 
 ```mermaid
 flowchart LR
-  user([User]) --> web["Web app (implemented: shell)"]
+  user([User]) --> web["Web app (implemented: documents and their text)"]
   web --> api["API (implemented: health checks, schemas, upload, reading status)"]
   api --> db[("PostgreSQL (implemented: schemas, documents, text, job queue)")]
   api --> files[("File storage (implemented: local folder)")]

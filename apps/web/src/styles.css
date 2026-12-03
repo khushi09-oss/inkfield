@@ -1,0 +1,265 @@
+:root {
+  --ink: #1f2f6e; /* blue-black fountain pen ink */
+  --text: #1b2030;
+  --quiet: #566079;
+  --desk: #e6ebf2;
+  --paper: #ffffff;
+  --line: #c9d2e0;
+  --good: #1d684c;
+  --warn: #7a5200;
+  --bad: #9c2b27;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--desk);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2 {
+  font-family: "Sitka Heading", "Sitka", Charter, Georgia, serif;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.5rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.top h1 {
+  font-size: 1.75rem;
+}
+
+button,
+.upload {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.45rem 0.9rem;
+}
+
+button:disabled,
+.upload.busy {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+button.danger {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.upload {
+  font-weight: 600;
+}
+
+/* Hidden from sight, still reachable by keyboard. */
+.upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+:focus-visible,
+.upload:focus-within {
+  outline: 3px solid #f2b134;
+  outline-offset: 2px;
+}
+
+.desk {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 1.5rem;
+  align-items: start;
+}
+
+.documents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.documents li + li {
+  border-top: 1px solid var(--line);
+}
+
+.documents button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-left: 4px solid transparent;
+  border-radius: 0;
+  color: var(--text);
+  padding: 0.7rem 0.9rem;
+}
+
+.documents button:hover {
+  background: #f2f5fa;
+}
+
+.documents button[aria-current="true"] {
+  border-left-color: var(--ink);
+  background: #edf1fa;
+}
+
+.name {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.details,
+.hint {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.9rem;
+  margin: 0.15rem 0;
+}
+
+.reader {
+  max-width: 50rem;
+}
+
+.document-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: start;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.status {
+  font-weight: 600;
+}
+
+.status-done {
+  color: var(--good);
+}
+
+.status-waiting,
+.status-reading,
+.status-needs_ocr,
+.status-not_started {
+  color: var(--warn);
+}
+
+.status-failed,
+.problem {
+  color: var(--bad);
+}
+
+.problem,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  background: var(--paper);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0.25rem 0.9rem;
+  margin: 1rem 0;
+}
+
+.confirm {
+  padding-block: 0.5rem;
+}
+
+.confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.banner {
+  margin: 1rem 1.5rem 0;
+  padding-block: 0.75rem;
+}
+
+/* The one flourish: what was read is laid out as sheets of paper, with a ruled margin. */
+.sheet {
+  position: relative;
+  background: var(--paper);
+  box-shadow:
+    0 1px 2px rgb(31 47 110 / 0.18),
+    0 8px 24px -12px rgb(31 47 110 / 0.3);
+  margin: 1.25rem 0;
+  padding: 2rem 1.5rem 2rem 4.5rem;
+  min-height: 10rem;
+}
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 3.25rem;
+  border-left: 1px solid #e3a9a6;
+}
+
+.page-number {
+  position: absolute;
+  top: 2rem;
+  left: 0;
+  width: 3.25rem;
+  text-align: center;
+  color: var(--quiet);
+}
+
+.page-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: "Sitka Text", "Sitka", Charter, Georgia, serif;
+  line-height: 1.7;
+  font-variant-numeric: lining-nums; /* Amounts must be easy to scan. */
+}
+
+footer {
+  color: var(--quiet);
+  font-size: 0.85rem;
+  padding: 0 1.5rem 1rem;
+}
+
+@media (max-width: 44rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+  }
+}

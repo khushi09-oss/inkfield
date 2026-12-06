@@ -58,3 +58,9 @@ export function explainStatus(reading: Reading): string {
       return `Not read. ${FAILURES[reading.reason ?? ""] ?? "Something went wrong."}`;
   }
 }
+
+/** A field's key written for a person: invoice_number becomes "Invoice number". */
+export const labelOf = (key: string) => {
+  const words = key.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};

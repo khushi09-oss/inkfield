@@ -7,7 +7,7 @@ Only the parts marked **implemented** exist. Everything else is planned.
 ```mermaid
 flowchart LR
   user([User]) --> web["Web app (implemented: documents and their text)"]
-  web --> api["API (implemented: health checks, schemas, upload, reading status)"]
+  web --> api["API (implemented: health checks, schemas, upload, reading status, fields found by rules)"]
   api --> db[("PostgreSQL (implemented: schemas, documents, text, job queue)")]
   api --> files[("File storage (implemented: local folder)")]
   worker["Worker (implemented: reads digital PDFs)"] --> db
@@ -30,7 +30,7 @@ flowchart TD
 - `api` translates HTTP to domain calls and wires the pieces together.
 - PDF parsing, image processing, OCR, layout, tables, extraction, post-processing, validation and AI providers are planned areas. Their interfaces get written with their first real implementation.
 - `domain` holds the schema and result checks. These rules are not enforced by a tool.
-- See [schemas](schemas.md), [document upload](documents.md) and [reading](reading.md) for what is implemented.
+- See [schemas](schemas.md), [document upload](documents.md), [reading](reading.md) and [fields](fields.md) for what is implemented.
 
 ## 3. Document processing flow (partly implemented)
 

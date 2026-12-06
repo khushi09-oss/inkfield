@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { deleteDocument, type ListedDocument } from "./api/documents";
 import { addedOn, explainStatus, inProgress, kindOf, nameOf, sizeOf } from "./describe";
+import { FieldList } from "./FieldList";
 import { Original } from "./Original";
 import { StatusTag } from "./StatusTag";
+import { useFields } from "./useFields";
 import { useReading } from "./useReading";
 
 type Props = { document: ListedDocument; onDeleted: () => void };
@@ -10,6 +12,7 @@ type Props = { document: ListedDocument; onDeleted: () => void };
 /** One document: the original on the left, what was read from it on the right. */
 export function Review({ document, onDeleted }: Props) {
   const { reading, slow, problem, retry, readAgain } = useReading(document.id);
+  const { fields, problem: fieldsProblem } = useFields(document.id, reading?.status === "done");
   const [actionProblem, setActionProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -100,6 +103,14 @@ export function Review({ document, onDeleted }: Props) {
             )}
             {slow && <p className="hint">Still waiting. The reading helper may not be running.</p>}
           </div>
+
+          {reading?.status === "done" && (
+            <section aria-labelledby="fields-found">
+              <h2 id="fields-found">Fields</h2>
+              {fieldsProblem && <p className="hint">{fieldsProblem}</p>}
+              {fields && <FieldList fields={fields} />}
+            </section>
+          )}
 
           {reading?.status === "done" && (
             <section aria-labelledby="text-read">

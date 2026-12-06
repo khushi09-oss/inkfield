@@ -11,6 +11,7 @@ Checking runs in a separate process with a time limit and a memory limit (1 GB b
 | `POST /documents` | uploads one file (201) |
 | `GET /documents` | lists records, newest first, each with its `reading_status` |
 | `GET /documents/{id}` | one record |
+| `GET /documents/{id}/fields` | invoice fields [found with rules](fields.md), once the reading is done |
 | `GET /documents/{id}/file` | the original file, unchanged, for showing in the web page |
 | `DELETE /documents/{id}` | removes the file and the record (204) |
 

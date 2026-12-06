@@ -18,6 +18,20 @@ export type Page = { number: number; text: string; has_text: boolean };
 
 export type Reading = { status: ReadingStatus; reason: string | null; pages: Page[] };
 
+export type FieldEntry = {
+  status: "found" | "not_found" | "unreadable";
+  value: unknown;
+  raw_text?: string;
+  source?: { page: number };
+};
+
+/** What was found in a document, one entry per field of the definition. */
+export type Fields = {
+  definition: { fields: { key: string }[] };
+  fields: Record<string, FieldEntry>;
+  review: { location: string; code: string; message: string }[];
+};
+
 export const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
 const UNREACHABLE = "Can’t reach Inkfield. Check that the app is running.";
@@ -55,6 +69,8 @@ async function readJson<T>(response: Response, looksRight: (body: unknown) => bo
 }
 
 const isDocument = (body: unknown) => typeof body === "object" && body !== null && "id" in body;
+const isFields = (body: unknown) =>
+  typeof body === "object" && body !== null && "fields" in body && "definition" in body;
 const isReading = (body: unknown) =>
   typeof body === "object" && body !== null && "status" in body && "pages" in body;
 
@@ -89,4 +105,8 @@ export async function startReading(id: string): Promise<Reading> {
     headers: { "Content-Type": "application/json" },
   });
   return readJson(response, isReading);
+}
+
+export async function getFields(id: string): Promise<Fields> {
+  return readJson(await send(`/documents/${id}/fields`), isFields);
 }

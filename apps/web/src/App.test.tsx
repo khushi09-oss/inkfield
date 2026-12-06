@@ -32,11 +32,31 @@ const json =
 const reading = (status: string, extra: object = {}) =>
   json({ status, reason: null, pages: [], ...extra });
 const readingOf = (id: string) => `GET /api/documents/${id}/reading`;
+const fieldsOf = (id: string) => `GET /api/documents/${id}/fields`;
+const NOT_FOUND = { status: "not_found", value: null };
+const FIELDS = {
+  definition: { fields: [{ key: "invoice_number" }, { key: "invoice_date" }, { key: "total" }] },
+  fields: {
+    invoice_number: {
+      status: "found",
+      value: "INV-9",
+      raw_text: "INV-9",
+      source: { page: 1 },
+      method: "rules",
+    },
+    invoice_date: { status: "unreadable", value: null, raw_text: "03/04/2026" },
+    total: NOT_FOUND,
+  },
+  review: [],
+};
 const called = (route: string) => calls.filter((call) => call.route === route);
 
 beforeEach(() => {
   calls = [];
-  routes = { "GET /api/documents": json([PDF, PHOTO]) };
+  routes = {
+    "GET /api/documents": json([PDF, PHOTO]),
+    [fieldsOf(PDF.id)]: json(FIELDS),
+  };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
     const route = `${init?.method ?? "GET"} ${url}`;
     calls.push({ route, init });
@@ -352,4 +372,40 @@ test("does not call a new upload missing when the list cannot be refreshed", asy
   expect((await screen.findByRole("alert")).textContent).toContain("Can’t reach Inkfield");
   expect(await screen.findByRole("link", { name: "All documents" })).toBeDefined();
   expect(screen.queryByText(/no longer exists/)).toBeNull();
+});
+
+test("shows the fields found, and marks what needs checking", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  expect(await screen.findByText("INV-9")).toBeDefined();
+  expect(screen.getByText(/page 1/)).toBeDefined();
+  expect(screen.getByText("Invoice number")).toBeDefined();
+  expect(screen.getByText("Check this")).toBeDefined();
+  expect(screen.getByText("03/04/2026")).toBeDefined();
+  expect(screen.getByText("Not found")).toBeDefined();
+  expect(screen.getByText(/Simple rules found 1 of 3 fields/)).toBeDefined();
+});
+
+test("does not ask for fields until the document is read", async () => {
+  routes[readingOf(PDF.id)] = reading("waiting");
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  expect(await screen.findByText("Waiting to be read.")).toBeDefined();
+  expect(called(fieldsOf(PDF.id))).toHaveLength(0);
+  expect(screen.queryByText("Fields")).toBeNull();
+});
+
+test("says when the fields cannot be loaded", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json({ detail: "The fields could not be read." }, 500);
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  expect(await screen.findByText("The fields could not be read.")).toBeDefined();
 });

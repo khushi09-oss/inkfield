@@ -524,3 +524,24 @@ dd {
     display: none;
   }
 }
+
+.fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  gap: 0.35rem 1rem;
+}
+
+.muted {
+  color: var(--quiet);
+}
+
+.check {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--wait-bg);
+  color: var(--wait);
+}

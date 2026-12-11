@@ -12,6 +12,8 @@ from inkfield.infrastructure.jobs import QueueUnavailable
 
 logger = logging.getLogger(__name__)
 
+MAX_PROBLEMS = 100  # A small bad request can have thousands, making a reply of several MB.
+
 
 class Problem(BaseModel):
     location: str
@@ -29,6 +31,10 @@ class InvalidRequest(Exception):
 
 
 def problems_response(problems: list[Problem]) -> JSONResponse:
+    if len(problems) > MAX_PROBLEMS:
+        more = f"Only the first {MAX_PROBLEMS} problems are listed."
+        cut = Problem(location="", code="too_many_problems", message=more)
+        problems = [*problems[:MAX_PROBLEMS], cut]
     return JSONResponse(Problems(problems=problems).model_dump(), status_code=422)
 
 

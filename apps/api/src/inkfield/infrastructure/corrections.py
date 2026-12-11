@@ -51,6 +51,20 @@ def get(engine: Engine, document_id: uuid.UUID) -> dict[str, str | None]:
         return {row[0]: row[1] for row in rows}
 
 
+def get_many(
+    engine: Engine, document_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, str | None]]:
+    columns = correction_table.c
+    query = select(columns.document_id, columns.key, columns.value).where(
+        columns.document_id.in_(document_ids)
+    )
+    corrections: dict[uuid.UUID, dict[str, str | None]] = {}
+    with engine.connect() as connection:
+        for document_id, key, value in connection.execute(query):
+            corrections.setdefault(document_id, {})[key] = value
+    return corrections
+
+
 def save(
     engine: Engine,
     document_id: uuid.UUID,

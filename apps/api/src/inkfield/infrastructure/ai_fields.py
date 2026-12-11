@@ -55,6 +55,13 @@ def get(engine: Engine, document_id: uuid.UUID) -> dict[str, Any] | None:
     return None if row is None else dict(row[0])
 
 
+def get_many(engine: Engine, document_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[str, Any]]:
+    columns = ai_fields_table.c
+    query = select(columns.document_id, columns.fields).where(columns.document_id.in_(document_ids))
+    with engine.connect() as connection:
+        return {row[0]: dict(row[1]) for row in connection.execute(query)}
+
+
 def forget(connection: Connection, document_id: uuid.UUID) -> None:
     """Drop saved fields, for when the document is read again and its text may change."""
     connection.execute(delete(ai_fields_table).where(ai_fields_table.c.document_id == document_id))

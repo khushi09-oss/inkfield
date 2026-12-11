@@ -4,7 +4,7 @@ import asyncio
 import hashlib
 import logging
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
@@ -12,6 +12,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI, Header, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy import Engine
 from starlette.requests import ClientDisconnect
 
 from inkfield.api.errors import Problem, Problems, problems_response
@@ -27,9 +28,10 @@ from inkfield.domain.documents import (
     remove_document,
     stored_name,
 )
-from inkfield.domain.reading import ReadLimits, Stored, describe
+from inkfield.domain.invoice_fields import Summary, current_fields, summarise
+from inkfield.domain.reading import DONE, ReadLimits, Stored, describe
+from inkfield.infrastructure import ai_fields, corrections, readings
 from inkfield.infrastructure import documents as records
-from inkfield.infrastructure import readings
 from inkfield.infrastructure.inspect_file import inspect
 from inkfield.infrastructure.storage import FileStore, StorageUnavailable
 from inkfield.settings import Settings
@@ -93,7 +95,8 @@ def install(app: FastAPI, settings: Settings, store: FileStore) -> None:
         engine = request.app.state.engine
         documents = records.list_documents(engine)
         stored = readings.all_stored(engine)
-        return [_listed(document, stored.get(document.id)) for document in documents]
+        listed = [_listed(document, stored.get(document.id)) for document in documents]
+        return _summarised(engine, listed)
 
     @app.get(UPLOAD_PATH + "/{document_id}", tags=["documents"], responses={404: {}})
     def one(document_id: uuid.UUID, request: Request) -> Document:
@@ -152,11 +155,31 @@ _BINARY: dict[str, Any] = {"type": "string", "format": "binary"}
 @dataclass(frozen=True)
 class ListedDocument(Document):
     reading_status: str
+    summary: Summary | None = None  # Only once the document has been read.
 
 
 def _listed(document: Document, stored: Stored | None) -> ListedDocument:
     status = describe(document.media_type, stored, [], ReadLimits()).status
     return ListedDocument(**asdict(document), reading_status=status)
+
+
+def _summarised(engine: Engine, listed: list[ListedDocument]) -> list[ListedDocument]:
+    # ponytail: the rules run over every read document on each request. Store the
+    # summary when it is saved if a long list ever gets slow.
+    read = [document.id for document in listed if document.reading_status == DONE]
+    pages = readings.pages_of(engine, read)
+    from_ai = ai_fields.get_many(engine, read)
+    fixed = corrections.get_many(engine, read)
+
+    def with_summary(document: ListedDocument) -> ListedDocument:
+        if document.id not in pages:
+            return document
+        fields = current_fields(
+            pages[document.id], from_ai.get(document.id), fixed.get(document.id, {})
+        )
+        return replace(document, summary=summarise(fields))
+
+    return [with_summary(document) for document in listed]
 
 
 def _headers(document: Document) -> dict[str, str]:

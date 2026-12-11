@@ -160,6 +160,21 @@ def get_reading(engine: Engine, document_id: uuid.UUID) -> tuple[Stored | None, 
         return Stored(row[0], row[1], float(row[2])), [Page(*page) for page in pages]
 
 
+def pages_of(engine: Engine, document_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[Page]]:
+    """The pages of several documents at once, for the document list."""
+    columns = page_table.c
+    query = (
+        select(columns.document_id, columns.number, columns.text, columns.has_text)
+        .where(columns.document_id.in_(document_ids))
+        .order_by(columns.document_id, columns.number)
+    )
+    pages: dict[uuid.UUID, list[Page]] = {}
+    with engine.connect() as connection:
+        for document_id, *page in connection.execute(query):
+            pages.setdefault(document_id, []).append(Page(*page))
+    return pages
+
+
 class ReadingRecords:
     """The changes a run makes. Each applies only if the run is still the current one.
 

@@ -13,11 +13,11 @@ from inkfield.domain.ai_fields import FieldFinder, FinderError, accept, build_pr
 from inkfield.domain.corrections import (
     check_correction,
     clean_value,
-    corrected_entry,
     editable_field,
 )
 from inkfield.domain.extract_rules import extract_invoice
 from inkfield.domain.invoice import INVOICE_DEFINITION
+from inkfield.domain.invoice_fields import current_fields, found_fields
 from inkfield.domain.reading import DONE, Page, ReadLimits, describe
 from inkfield.domain.result import check_result
 from inkfield.infrastructure import ai_fields, corrections, readings
@@ -53,15 +53,6 @@ def _pages(request: Request, document_id: uuid.UUID) -> list[Page]:
     return list(reading.pages)
 
 
-def _found(pages: list[Page], saved: dict[str, Any] | None) -> dict[str, Any]:
-    """Rules first; what Gemini found fills only the fields the rules did not settle."""
-    result = extract_invoice(pages)
-    for key, entry in (saved or {}).items():
-        if key in result and result[key].get("status") != "found":
-            result[key] = entry
-    return result
-
-
 def _answer(
     request: Request,
     document_id: uuid.UUID,
@@ -69,10 +60,8 @@ def _answer(
     saved: dict[str, Any] | None,
 ) -> Fields:
     """What was found, with a person's corrections on top."""
-    result = _found(pages, saved)
-    for key, value in corrections.get(request.app.state.engine, document_id).items():
-        if key in result:
-            result[key] = corrected_entry(value)
+    fixed = corrections.get(request.app.state.engine, document_id)
+    result = current_fields(pages, saved, fixed)
     issues = check_result(INVOICE_DEFINITION, result)
     if any(issue.severity == "error" for issue in issues):  # A fault in our code, not the file.
         logger.error("the invoice fields made an invalid result: %s", [i.code for i in issues])
@@ -138,7 +127,7 @@ def correct(document_id: uuid.UUID, key: str, body: Correction, request: Request
             [Problem(location=i.location, code=i.code, message=i.message) for i in issues]
         )
     saved = ai_fields.get(engine, document_id)
-    corrections.save(engine, document_id, key, value, _found(pages, saved)[key])
+    corrections.save(engine, document_id, key, value, found_fields(pages, saved)[key])
     return _answer(request, document_id, pages, saved)
 
 

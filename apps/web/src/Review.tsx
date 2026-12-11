@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { deleteDocument, type ListedDocument } from "./api/documents";
 import { addedOn, explainStatus, inProgress, kindOf, nameOf, sizeOf } from "./describe";
+import { exportFields, jsonHref } from "./exportFields";
 import { FieldList } from "./FieldList";
 import { Original } from "./Original";
 import { StatusTag } from "./StatusTag";
@@ -58,6 +59,15 @@ export function Review({ document, onDeleted }: Props) {
         </h1>
         <StatusTag status={reading?.status ?? document.reading_status} />
         <div className="actions">
+          {reading?.status === "done" && fields && (
+            <a
+              className="button primary"
+              download={`${nameOf(document).replace(/\.[^.]+$/, "")}.json`}
+              href={jsonHref(exportFields(nameOf(document), fields))}
+            >
+              Download JSON
+            </a>
+          )}
           {canRead && (
             <button type="button" className="button" onClick={() => act(readAgain)} disabled={busy}>
               {reading.status === "not_started" ? "Read it" : "Read again"}

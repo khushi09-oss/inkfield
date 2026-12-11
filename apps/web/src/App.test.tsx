@@ -599,3 +599,49 @@ test("folds away what was not found, where it can still be added", async () => {
   expect(fold?.textContent).toContain("Discount");
   expect(fold?.querySelector('[aria-label="Edit Discount"]')).not.toBeNull();
 });
+
+async function downloaded() {
+  const link = await screen.findByRole("link", { name: "Download JSON" });
+  const href = link.getAttribute("href") ?? "";
+  return {
+    filename: link.getAttribute("download"),
+    data: JSON.parse(decodeURIComponent(href.slice(href.indexOf(",") + 1))) as unknown,
+  };
+}
+
+test("downloads the plain values as JSON, saying which still need checking", async () => {
+  await openInvoice();
+
+  const { filename, data } = await downloaded();
+  expect(filename).toBe("invoice.json");
+  expect(data).toEqual({
+    document: "invoice.pdf",
+    fields: {
+      seller: { name: "Bluefern Ltd" },
+      currency: "EUR",
+      due_date: "2026-12-31",
+      line_items: [{ line_total: "120.00", description: "A4 paper box" }],
+      total: "168.00",
+      discount: null,
+    },
+    needs_check: ["seller", "due_date", "line_items"],
+    corrected: [],
+  });
+});
+
+test("never puts an unclear value in the download, and names your corrections", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json({
+    ...FIELDS,
+    fields: { ...FIELDS.fields, total: { status: "found", value: "275.00", method: "person" } },
+  });
+  render(<App />);
+  await open("invoice.pdf");
+
+  const { data } = await downloaded();
+  expect(data).toMatchObject({
+    fields: { invoice_number: "INV-9", invoice_date: null, total: "275.00" },
+    needs_check: ["invoice_date"],
+    corrected: ["total"],
+  });
+});

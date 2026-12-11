@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. Simple rules find invoice fields in digital PDFs and the page shows them. Gemini, off by default, can fill the fields the rules missed when you press a button (made-up documents only). You can correct single-value fields by hand. OCR for scans and photos, correcting line items and export are not built.
+**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. Simple rules find invoice fields in digital PDFs and the page shows them. Gemini, off by default, can fill the fields the rules missed when you press a button (made-up documents only). You can correct single-value fields by hand. OCR for scans and photos, and correcting line items, are not built. A document's fields can be downloaded as JSON.
 
 ## Problem
 

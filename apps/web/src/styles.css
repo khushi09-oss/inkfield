@@ -183,6 +183,10 @@ main.dragging {
   border-color: var(--ink);
 }
 
+a.button {
+  text-decoration: none;
+}
+
 .button.primary {
   background: var(--ink);
   border-color: var(--ink);

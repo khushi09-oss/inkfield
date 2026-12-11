@@ -54,6 +54,18 @@ def test_an_invalid_schema_lists_every_problem(client: TestClient) -> None:
     ]
 
 
+def test_a_very_broken_schema_gets_a_short_reply(client: TestClient) -> None:
+    definition = {"format_version": 1, "fields": [0] * 5000}
+
+    response = client.post("/schemas", json={"name": "a", "definition": definition})
+
+    assert response.status_code == 422
+    problems = response.json()["problems"]
+    assert len(problems) == 101
+    assert problems[-1]["code"] == "too_many_problems"
+    assert len(response.content) < 20_000
+
+
 @pytest.mark.parametrize(
     "body",
     [

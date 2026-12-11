@@ -7,12 +7,13 @@ Only the parts marked **implemented** exist. Everything else is planned.
 ```mermaid
 flowchart LR
   user([User]) --> web["Web app (implemented: documents and their text)"]
-  web --> api["API (implemented: health checks, schemas, upload, reading status, fields found by rules)"]
+  web --> api["API (implemented: health checks, schemas, upload, reading status, fields found by rules and Gemini)"]
   api --> db[("PostgreSQL (implemented: schemas, documents, text, job queue)")]
   api --> files[("File storage (implemented: local folder)")]
   worker["Worker (implemented: reads digital PDFs)"] --> db
   worker --> files
-  worker -.planned.-> providers["OCR, models, LLMs"]
+  api -->|"on request, off by default"| gemini["Gemini (implemented: missing invoice fields)"]
+  worker -.planned.-> providers["OCR, models"]
 ```
 
 One codebase and one backend (a modular monolith). The worker runs the same code in a second process and takes jobs from queue tables in PostgreSQL.

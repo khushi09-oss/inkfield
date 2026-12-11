@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError
 
 from inkfield.domain.documents import Document, NewDocument
 from inkfield.domain.reading import FAILED, READING, WAITING, Page, Stored
-from inkfield.infrastructure import jobs
+from inkfield.infrastructure import ai_fields, jobs
 from inkfield.infrastructure.database import metadata
 from inkfield.infrastructure.documents import DocumentNotFound, document_table, insert_document
 
@@ -72,6 +72,7 @@ def _begin_run(connection: Connection, document_id: uuid.UUID) -> None:
     statement = postgresql.insert(reading_table).values(document_id=document_id, **values)
     connection.execute(statement.on_conflict_do_update(index_elements=["document_id"], set_=values))
     connection.execute(delete(page_table).where(page_table.c.document_id == document_id))
+    ai_fields.forget(connection, document_id)
     jobs.enqueue_reading(connection, document_id, run_id)
 
 
@@ -90,6 +91,42 @@ def request_reading(engine: Engine, document_id: uuid.UUID) -> None:
             _begin_run(connection, document_id)
     except IntegrityError as error:  # Deleted since it was looked up.
         raise DocumentNotFound from error
+
+
+def current_run(engine: Engine, document_id: uuid.UUID) -> uuid.UUID | None:
+    with engine.connect() as connection:
+        run_id: uuid.UUID | None = connection.execute(
+            select(reading_table.c.run_id).where(reading_table.c.document_id == document_id)
+        ).scalar_one_or_none()
+    return run_id
+
+
+def save_ai_fields(
+    engine: Engine,
+    document_id: uuid.UUID,
+    run_id: uuid.UUID | None,
+    fields: dict[str, Any],
+    model: str,
+) -> bool:
+    """Save what a model found. False if the document was read again since `run_id`."""
+    with engine.begin() as connection:
+        # Same lock order as a run: document, then reading.
+        found = connection.execute(
+            select(document_table.c.id)
+            .where(document_table.c.id == document_id)
+            .with_for_update(read=True, key_share=True)
+        ).one_or_none()
+        if found is None:
+            raise DocumentNotFound
+        current = connection.execute(
+            select(reading_table.c.run_id)
+            .where(reading_table.c.document_id == document_id)
+            .with_for_update(read=True)
+        ).scalar_one_or_none()
+        if current != run_id:
+            return False
+        ai_fields.save(connection, document_id, fields, model)
+    return True
 
 
 def _age() -> ColumnElement[Any]:

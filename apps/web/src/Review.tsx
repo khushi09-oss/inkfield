@@ -12,7 +12,13 @@ type Props = { document: ListedDocument; onDeleted: () => void };
 /** One document: the original on the left, what was read from it on the right. */
 export function Review({ document, onDeleted }: Props) {
   const { reading, slow, problem, retry, readAgain } = useReading(document.id);
-  const { fields, problem: fieldsProblem } = useFields(document.id, reading?.status === "done");
+  const {
+    fields,
+    problem: fieldsProblem,
+    ask,
+    asking,
+    askProblem,
+  } = useFields(document.id, reading?.status === "done");
   const [actionProblem, setActionProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,7 +114,8 @@ export function Review({ document, onDeleted }: Props) {
             <section aria-labelledby="fields-found">
               <h2 id="fields-found">Fields</h2>
               {fieldsProblem && <p className="hint">{fieldsProblem}</p>}
-              {fields && <FieldList fields={fields} />}
+              {askProblem && <p className="hint">{askProblem}</p>}
+              {fields && <FieldList fields={fields} asking={asking} onAsk={ask} />}
             </section>
           )}
 

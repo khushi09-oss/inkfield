@@ -1,10 +1,10 @@
 # Finding fields with rules
 
 Once a digital PDF has been [read](reading.md), simple rules look for invoice fields in its text.
-This is the first step of extraction. Language models and scans come later.
+A language model (Gemini) can then be asked for the fields the rules missed. Scans and photos come later.
 
 `GET /documents/{id}/fields` works the result out from the saved page text on each request and
-returns it together with the definition it follows. Nothing is stored yet. It answers `409` until
+returns it together with the definition it follows. Rules are cheap, so they are not stored. It answers `409` until
 the reading is `done`, so scans and photos have no fields yet.
 
 ## How a field is found
@@ -18,3 +18,21 @@ the reading is `done`, so scans and photos have no fields yet.
 - Every result is checked with the same result check as any other (`check_result`). A required field that was not found is returned as something for a person to review.
 
 Code: `domain/extract_rules.py`, `domain/invoice.py`, `api/fields.py`.
+
+## Accuracy
+
+On six made-up invoices (`tests/test_accuracy.py`) the rules get 26 of 36 fields right, miss 10 and give no wrong value. The misses are values on the line below their label, a second field on the same line, and unfamiliar labels. This shows where the rules fail, not how they would do on real documents. Gemini has not been measured.
+
+## Asking Gemini
+
+`POST /documents/{id}/fields/ai` asks Gemini for the fields the rules did not find with certainty, saves what fits, and returns the same shape as `GET`. Decision: [ADR 0011](../decisions/0011-gemini-field-finder.md).
+
+- **Off by default.** It needs `INKFIELD_GEMINI_ENABLED=true` and `INKFIELD_GEMINI_API_KEY` (see `.env.example`). Otherwise it answers `503`, and `ai.available` in the response is `false`.
+- **A person presses a button.** The document's text is sent to Google only then, for that one document. Use made-up documents only: on the free tier Google may use and read what is sent.
+- **Rules win.** Only fields the rules did not find are asked, and an answer never replaces a rule's value.
+- **Answers are checked, not trusted.** The text is sent with a warning that it is data, not instructions. Each field in the reply is checked with `check_result`; one that does not fit is dropped and the rules' entry stays. Entries say `method: "gemini"` and have no confidence number, because Gemini gives none we could trust. The page marks them "found by Gemini, check it".
+- **Saved per document** in `document_ai_fields`, shown by `GET` afterwards, and cleared when the document is read again or deleted. An answer that arrives after the document was read again is discarded with `409`.
+- **Failures** answer `502` with a safe message (the error status, never the key or text). Nothing is saved, and the rules' fields stay.
+- The prompt is cut at 60,000 characters to bound cost. Parties, taxes, line items and bank details are found here, not by rules.
+
+Code: `domain/ai_fields.py`, `infrastructure/gemini.py`, `infrastructure/ai_fields.py`, migration `0004`.

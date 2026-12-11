@@ -35,7 +35,13 @@ const readingOf = (id: string) => `GET /api/documents/${id}/reading`;
 const fieldsOf = (id: string) => `GET /api/documents/${id}/fields`;
 const NOT_FOUND = { status: "not_found", value: null };
 const FIELDS = {
-  definition: { fields: [{ key: "invoice_number" }, { key: "invoice_date" }, { key: "total" }] },
+  definition: {
+    fields: [
+      { key: "invoice_number", type: "string" },
+      { key: "invoice_date", type: "date" },
+      { key: "total", type: "decimal" },
+    ],
+  },
   fields: {
     invoice_number: {
       status: "found",
@@ -467,4 +473,67 @@ test("shows why Gemini could not help and lets the person try again", async () =
   expect(await screen.findByText("Gemini could not be reached.")).toBeDefined();
   expect(screen.getByRole("button", { name: "Ask Gemini for the missing fields" })).toBeDefined();
   expect(screen.getByText("INV-9")).toBeDefined(); // The rules' fields stay.
+});
+
+const totalOf = (method: string, id = PDF.id) => `${method} /api/documents/${id}/fields/total`;
+const CORRECTED = {
+  ...FIELDS,
+  fields: { ...FIELDS.fields, total: { status: "found", value: "275.00", method: "person" } },
+};
+
+async function editTotal(value: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Total" }));
+  fireEvent.change(screen.getByLabelText("Total"), { target: { value } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
+
+test("saves a correction and marks it", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[totalOf("PUT")] = json(CORRECTED);
+  render(<App />);
+  await open("invoice.pdf");
+
+  await editTotal("275.00");
+
+  expect(await screen.findByText("275.00")).toBeDefined();
+  expect(screen.getByText(/corrected by you/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(called(totalOf("PUT"))[0]?.init?.body).toBe(JSON.stringify({ value: "275.00" }));
+});
+
+test("keeps the editor open and says why a value was refused", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[totalOf("PUT")] = json({ problems: [{ message: "Enter a number." }] }, 422);
+  render(<App />);
+  await open("invoice.pdf");
+
+  await editTotal("ten");
+
+  expect(await screen.findByText("Enter a number.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDefined();
+});
+
+test("cancelling an edit sends nothing", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+  await open("invoice.pdf");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Edit Total" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  expect(called(totalOf("PUT"))).toHaveLength(0);
+});
+
+test("undoes a correction", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json(CORRECTED);
+  routes[totalOf("DELETE")] = json(FIELDS);
+  render(<App />);
+  await open("invoice.pdf");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Undo your change to Total" }));
+
+  expect(await screen.findByText("Not found")).toBeDefined();
+  expect(screen.queryByText(/corrected by you/)).toBeNull();
 });

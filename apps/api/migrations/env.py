@@ -1,6 +1,6 @@
 from alembic import context
 
-from inkfield.infrastructure import documents, readings, schemas  # noqa: F401 - registers tables
+from inkfield.infrastructure import corrections, documents, readings, schemas  # noqa: F401 - registers tables
 from inkfield.infrastructure.database import make_engine, metadata
 from inkfield.settings import Settings
 

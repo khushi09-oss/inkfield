@@ -36,7 +36,7 @@ def check_definition(definition: object) -> list[Issue]:
     return checker.issues
 
 
-def _storable(value: str) -> bool:
+def storable(value: str) -> bool:
     """PostgreSQL cannot store NUL characters or unpaired surrogates."""
     return "\x00" not in value and not any("\ud800" <= char <= "\udfff" for char in value)
 
@@ -73,7 +73,7 @@ class _Checker:
             self.add(location, "wrong_type", "Must be text.")
         elif len(value) > limit:
             self.add(location, "too_long", f"Must be at most {limit} characters.")
-        elif not _storable(value):
+        elif not storable(value):
             self.add(location, "invalid_text", "Contains a character that cannot be stored.")
 
     def named_types(self, types: object) -> None:
@@ -203,8 +203,7 @@ class _Checker:
             isinstance(options, list)
             and 0 < len(options) <= MAX_OPTIONS
             and all(
-                isinstance(o, str) and 0 < len(o) <= MAX_SHORT_TEXT and _storable(o)
-                for o in options
+                isinstance(o, str) and 0 < len(o) <= MAX_SHORT_TEXT and storable(o) for o in options
             )
             and len(set(options)) == len(options)
         )

@@ -235,3 +235,21 @@ def ai_count(engine: Engine) -> int:
             text("SELECT count(*) FROM document_ai_fields")
         ).scalar_one()
     return number
+
+
+def test_ai_cannot_make_up_a_value_or_settle_an_unclear_date(
+    ai: Callable[..., TestClient], engine: Engine, database_url: str, storage: Path
+) -> None:
+    client = ai(FakeFinder({"due_date": "2026-03-04", "purchase_order_reference": "MADE-UP-9"}))
+    document = upload(client, files.text_pdf("Due Date: 03/04/2026"))
+    work(engine, database_url, storage)
+
+    body = client.post(f"/documents/{document}/fields/ai", headers=JSON).json()
+
+    assert body["fields"]["due_date"]["status"] == "unreadable"
+    assert body["fields"]["due_date"]["raw_text"] == "03/04/2026"
+    assert body["fields"]["purchase_order_reference"]["status"] == "unreadable"
+    assert body["suggestions"] == {
+        "due_date": "2026-03-04",
+        "purchase_order_reference": "MADE-UP-9",
+    }

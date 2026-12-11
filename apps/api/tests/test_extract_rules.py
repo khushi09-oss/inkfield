@@ -126,10 +126,50 @@ def test_what_rules_do_not_try_is_not_found() -> None:
         assert result[key] == {"status": "not_found", "value": None}
 
 
-def test_the_first_label_on_a_page_wins_and_a_later_page_can_fill_a_gap() -> None:
-    result = read("Total: 10.00\nTotal: 99.00", "Due Date: 2026-05-01")
+def test_a_later_page_can_fill_a_gap() -> None:
+    result = read("Total: 10.00", "Due Date: 2026-05-01")
     assert value(result, "total") == "10.00"
     assert result["due_date"]["source"] == {"page": 2}
+
+
+@pytest.mark.parametrize(
+    "line, key",
+    [
+        ("Date due: 2026-02-01", "invoice_date"),
+        ("Date of birth: 1990-05-04", "invoice_date"),
+        ("Total 3 items", "total"),
+        ("Invoice 2 of 3", "invoice_number"),
+    ],
+)
+def test_a_line_that_only_looks_like_a_label_is_left_alone(line: str, key: str) -> None:
+    assert value(read(line), key) == "not_found"
+
+
+def test_a_clearer_label_beats_a_vaguer_one_wherever_it_is() -> None:
+    assert value(read("Total: 100.00\nTax: 18.00\nGrand Total: 118.00"), "total") == "118.00"
+    assert value(read("Date: 2026-01-01\nInvoice Date: 2026-02-02"), "invoice_date") == "2026-02-02"
+
+
+def test_two_equally_clear_labels_that_disagree_are_not_chosen_between() -> None:
+    entry = read("Total: 10.00", "Total: 99.00")["total"]
+    assert entry["status"] == "unreadable"
+    assert entry["raw_text"] == "10.00 or 99.00"
+
+
+def test_the_same_amount_written_twice_is_found() -> None:
+    assert value(read("Total: 10.00", "Total: 10"), "total") == "10.00"
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ("Total: 1,18,000.00", "118000.00"),
+        ("Total: Rs. 500.00", "500.00"),
+        ("Total: Rs 12,34,567", "1234567"),
+    ],
+)
+def test_indian_amounts(line: str, expected: str) -> None:
+    assert value(read(line), "total") == expected
 
 
 def test_a_huge_page_is_handled_quickly() -> None:

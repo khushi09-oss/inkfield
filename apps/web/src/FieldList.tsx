@@ -14,20 +14,25 @@ const SECTIONS = [
   { name: "amounts", types: ["decimal"] },
 ];
 
-function show(entry: FieldEntry) {
+function show(entry: FieldEntry, required: boolean, suggestion?: string) {
   if (entry.status === "not_found") {
-    return entry.method === "person" ? (
-      <Ink entry={entry}>Not on the document</Ink>
-    ) : (
-      <span className="muted">Not found</span>
-    );
+    if (entry.method === "person") return <Ink entry={entry}>Not on the document</Ink>;
+    if (required) return <span className="check">Required, but not found</span>;
+    return <span className="muted">Not found</span>;
   }
+  // An unreadable value is nobody's answer yet, so it gets no "filled by AI" mark.
+  const value = <Value entry={entry} />;
   return (
     <>
-      <Ink entry={entry}>
-        <Value entry={entry} />
-      </Ink>
+      {entry.status === "found" ? <Ink entry={entry}>{value}</Ink> : value}
       {entry.source && <span className="page muted"> page {entry.source.page}</span>}
+      {suggestion && (
+        <span className="suggestion muted">
+          {entry.raw_text
+            ? `AI suggests ${suggestion}`
+            : `AI suggests ${suggestion}, but the document does not say it`}
+        </span>
+      )}
     </>
   );
 }
@@ -44,10 +49,13 @@ type Props = {
 export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
   const all = fields.definition.fields.filter(({ key }) => fields.fields[key]);
   const found = all.filter(({ key }) => fields.fields[key]!.status === "found").length;
-  // A person saying "not on the document" is an answer, so it is not folded away.
+  const required = new Set(
+    fields.review.filter((p) => p.code === "missing_required").map((p) => p.location),
+  );
+  // A person's "not on the document" is an answer, and a required gap needs one: both stay out.
   const missing = all.filter(({ key }) => {
     const entry = fields.fields[key]!;
-    return entry.status === "not_found" && entry.method !== "person";
+    return entry.status === "not_found" && entry.method !== "person" && !required.has(key);
   });
   const shown = all.filter((field) => !missing.includes(field));
   const { available, ran } = fields.ai;
@@ -55,6 +63,8 @@ export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
   function row({ key, type }: { key: string; type: string }) {
     const entry = fields.fields[key]!;
     const className = key === "total" ? "field field-total" : "field";
+    const suggestion = fields.suggestions?.[key];
+    const shownValue = show(entry, required.has(key), suggestion);
     return EDITABLE.includes(type) ? (
       <FieldRow
         key={key}
@@ -62,15 +72,16 @@ export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
         label={labelOf(key)}
         type={type}
         entry={entry}
+        suggestion={suggestion}
         onSave={(value) => onSave(key, value)}
         onUndo={() => onUndo(key)}
       >
-        {show(entry)}
+        {shownValue}
       </FieldRow>
     ) : (
       <div key={key} className={className}>
         <dt>{labelOf(key)}</dt>
-        <dd>{show(entry)}</dd>
+        <dd>{shownValue}</dd>
       </div>
     );
   }

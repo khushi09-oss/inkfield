@@ -12,7 +12,8 @@ from inkfield.domain.reading import Page
 from inkfield.domain.result import check_result
 
 METHOD = "gemini"
-MAX_TEXT = 60_000  # Characters of document text sent. More is cut, so cost stays bounded.
+MAX_TEXT = 60_000  # Characters of document text sent, so cost stays bounded.
+_END = 20_000  # Of those, how many come from the end of a long document: totals live there.
 MAX_VALUE = 2_000  # A longer single value is not accepted.
 MAX_EXPONENT = 30  # 1e999999999 is short to send but a billion characters written out.
 
@@ -39,7 +40,9 @@ def keys_to_ask(result: dict[str, Any]) -> list[str]:
 def build_prompt(definition: dict[str, Any], pages: Sequence[Page], keys: Sequence[str]) -> str:
     types = definition.get("types", {})
     wanted = [field for field in definition["fields"] if field["key"] in keys]
-    text = "\n\n".join(f"[page {page.number}]\n{page.text}" for page in pages)[:MAX_TEXT]
+    text = "\n\n".join(f"[page {page.number}]\n{page.text}" for page in pages)
+    if len(text) > MAX_TEXT:
+        text = f"{text[: MAX_TEXT - _END]}\n[... the middle is left out ...]\n{text[-_END:]}"
     lines = [
         f"Read the {definition.get('description', 'document')} text below and answer in JSON.",
         "Answer with one JSON object. Use only these keys, and null for anything not stated:",

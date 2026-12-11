@@ -4,6 +4,7 @@ The key goes only in a request header and is never logged. Redirects are not fol
 key cannot be sent to another site. Errors never include the document text or the answer.
 """
 
+import http.client
 import json
 import logging
 import urllib.error
@@ -48,7 +49,8 @@ class Gemini:
         except urllib.error.HTTPError as error:
             logger.warning("gemini answered with status %s", error.code)
             raise FinderError(f"The AI service answered with error {error.code}.") from None
-        except (urllib.error.URLError, OSError):  # Includes timeouts.
+        # OSError includes timeouts; HTTPException is a reply that was cut off or garbled.
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
             logger.warning("gemini could not be reached")
             raise FinderError("The AI service could not be reached.") from None
         try:

@@ -1,12 +1,14 @@
 """Fill in invoice fields with simple rules. A rule that is not sure leaves the field alone.
 
-A field is found only when its label and its value are on the same line. A date or amount that
-could be read two ways is kept as written (`unreadable`), never guessed. English labels only.
+A field is found only when its label and its value are on the same line. The clearest label wins
+("grand total" over "total"). A date or amount that could be read two ways, or two equally clear
+lines that disagree, are kept as written (`unreadable`), never guessed. English labels only.
 """
 
 import re
 from collections.abc import Callable, Sequence
 from datetime import date
+from decimal import Decimal
 from typing import Any
 
 from inkfield.domain.invoice import INVOICE_DEFINITION
@@ -16,7 +18,7 @@ MAX_LINE = 300  # Longer lines are cut, so one huge line cannot slow the rules d
 MAX_TEXT = 200
 
 _CODES = ("USD", "EUR", "GBP", "INR", "JPY", "CAD", "AUD", "CHF", "CNY", "SGD", "AED", "NZD")
-_SYMBOLS = {"€": "EUR", "£": "GBP", "₹": "INR"}
+CURRENCY_SYMBOLS = {"€": "EUR", "£": "GBP", "₹": "INR"}
 _CODE = "|".join(_CODES)
 
 _MONTHS = {
@@ -33,14 +35,19 @@ Parsed = tuple[str, str | None, str]
 
 def _number(text: str) -> Parsed | None:
     match = re.match(
-        rf"\s*:?\s*(?:(?:{_CODE})(?![A-Za-z])\s*)?[$€£₹]?\s*(-?\d[\d.,\s]*\d|-?\d)", text
+        rf"\s*:?\s*(?:(?:{_CODE}|(?:Rs|RS)\.?)(?![A-Za-z])\s*)?[$€£₹]?\s*(-?\d[\d.,\s]*\d|-?\d)",
+        text,
     )
     if match is None:
         return None
     raw = match.group(1)
-    if text[match.end() :].lstrip().startswith("%"):  # A rate, not an amount.
+    rest = text[match.end() :]
+    if rest.lstrip().startswith("%"):  # A rate, not an amount.
         return None
-    if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", raw):  # 1,234.50: comma means thousands.
+    if re.match(r"\s*(?:items?|units?|pcs|pieces?|pages?|lines?|products?|qty)\b", rest, re.I):
+        return None  # A count: "Total 3 items".
+    # Commas mean thousands: 1,234.50, or 1,18,000.00 as written in India.
+    if re.fullmatch(r"-?(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3})(\.\d+)?", raw):
         return "found", raw.replace(",", ""), raw
     if re.fullmatch(r"-?\d+(\.\d+)?", raw):
         return "found", raw, raw
@@ -82,7 +89,7 @@ def _made(year: int, month: int, day: int, raw: str) -> Parsed:
 def _token(text: str) -> Parsed | None:
     """An identifier such as INV-2026-001. It must contain a digit."""
     match = re.match(r"[\s:#.\-]*((?=[\w\-/.]*\d)\w[\w\-/.]{0,39})", text)
-    if match is None:
+    if match is None or re.match(r"\s+of\s+\d", text[match.end() :]):  # "Invoice 2 of 3".
         return None
     raw = match.group(1).rstrip(".-/")
     return "found", raw, raw
@@ -96,27 +103,34 @@ def _words(text: str) -> Parsed | None:
     return "found", raw, raw
 
 
-def _rule(label: str, parse: Callable[[str], Parsed | None]) -> tuple[re.Pattern[str], Any]:
-    return re.compile(rf"\W*(?:{label})(?![A-Za-z])(.*)", re.I), parse
+def _rule(
+    parse: Callable[[str], Parsed | None], *labels: str
+) -> tuple[list[re.Pattern[str]], Callable[[str], Parsed | None]]:
+    """How to read a field, and the labels that start its line, clearest first."""
+    return [re.compile(rf"\W*(?:{label})(?![A-Za-z])(.*)", re.I) for label in labels], parse
 
 
-# Field key -> the label that starts its line, and how to read what follows.
 _RULES = {
-    "invoice_number": _rule(r"invoice\s*(?:no\.?|number|num\.?|#)?", _token),
-    "invoice_date": _rule(r"invoice\s+date|date\s+of\s+issue|issue\s+date|date", _date),
-    "due_date": _rule(r"due\s+date|payment\s+due(?:\s+date)?|date\s+due|due\s+on", _date),
+    "invoice_number": _rule(_token, r"invoice\s*(?:no\.?|number|num\.?|#)", r"invoice"),
+    # A bare "date" must be followed by its value: not "date due" or "date of birth".
+    "invoice_date": _rule(
+        _date,
+        r"invoice\s+date|date\s+of\s+issue|issue\s+date",
+        rf"date(?=\s*(?:[:\-]|\d|(?:{_MONTH})|$))",
+    ),
+    "due_date": _rule(_date, r"due\s+date|payment\s+due(?:\s+date)?|date\s+due|due\s+on"),
     "purchase_order_reference": _rule(
-        r"(?:purchase\s+order|p\.?o\.?)(?:\s*(?:no\.?|number|num\.?|#))?", _token
+        _token, r"(?:purchase\s+order|p\.?o\.?)(?:\s*(?:no\.?|number|num\.?|#))?"
     ),
-    "payment_terms": _rule(r"payment\s+terms?|terms\s+of\s+payment", _words),
-    "subtotal": _rule(r"sub[\s\-]?total", _number),
-    "discount": _rule(r"discount", _number),
+    "payment_terms": _rule(_words, r"payment\s+terms?|terms\s+of\s+payment"),
+    "subtotal": _rule(_number, r"sub[\s\-]?total"),
+    "discount": _rule(_number, r"discount"),
     "shipping": _rule(
-        r"shipping(?:\s+charges?|\s+(?:and|&)\s+handling)?|freight|delivery\s+charges?", _number
+        _number, r"shipping(?:\s+charges?|\s+(?:and|&)\s+handling)?|freight|delivery\s+charges?"
     ),
-    "total": _rule(r"grand\s+total|invoice\s+total|total\s+amount|total", _number),
-    "amount_paid": _rule(r"amount\s+paid", _number),
-    "balance_due": _rule(r"balance\s+due|amount\s+due|total\s+due", _number),
+    "total": _rule(_number, r"grand\s+total", r"invoice\s+total|total\s+amount", r"total"),
+    "amount_paid": _rule(_number, r"amount\s+paid"),
+    "balance_due": _rule(_number, r"balance\s+due|amount\s+due|total\s+due"),
 }
 
 
@@ -130,15 +144,48 @@ def _entry(status: str, value: str | None, raw: str, page: int) -> dict[str, Any
     }
 
 
-def _first(pages: Sequence[Page], key: str) -> dict[str, Any] | None:
-    pattern, parse = _RULES[key]
-    for page in pages:
-        for line in page.text.splitlines():
-            match = pattern.match(line[:MAX_LINE])
-            if match and (parsed := parse(match.group(1))):
-                status, value, raw = parsed
-                return _entry(status, value, raw, page.number)
+def _best(pages: Sequence[Page], key: str) -> dict[str, Any] | None:
+    """What the clearest label says, if every line with that label agrees."""
+    labels, parse = _RULES[key]
+    for pattern in labels:
+        entries = []
+        for page in pages:
+            for line in page.text.splitlines():
+                match = pattern.match(line[:MAX_LINE])
+                if match and (parsed := parse(match.group(1))):
+                    entries.append(_entry(*parsed, page.number))
+        if entries:
+            return _agreed(entries, amounts=parse is _number)
     return None
+
+
+def _agreed(entries: list[dict[str, Any]], amounts: bool) -> dict[str, Any]:
+    def meaning(entry: dict[str, Any]) -> object:
+        if entry["value"] is None:
+            return entry["raw_text"]
+        return Decimal(entry["value"]) if amounts else entry["value"]  # 10 and 10.00 agree.
+
+    if len({meaning(entry) for entry in entries}) == 1:
+        return entries[0]
+    written = list(dict.fromkeys(entry["raw_text"] for entry in entries))[:5]
+    return _entry("unreadable", None, " or ".join(written), entries[0]["source"]["page"])
+
+
+def dates_in(text: str) -> set[str]:
+    """Every date in the text that can only be read one way, as YYYY-MM-DD."""
+    shapes = (
+        r"\b\d{4}-\d{2}-\d{2}\b",
+        r"\b\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}\b",
+        rf"\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{_MONTH})[a-z]*\.?,?\s+\d{{4}}\b",
+        rf"\b(?:{_MONTH})[a-z]*\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}\b",
+    )
+    found = set()
+    for shape in shapes:
+        for match in re.finditer(shape, text, re.I):
+            parsed = _date(match.group())
+            if parsed and parsed[1]:
+                found.add(parsed[1])
+    return found
 
 
 def _currency(pages: Sequence[Page]) -> dict[str, Any] | None:
@@ -147,7 +194,7 @@ def _currency(pages: Sequence[Page]) -> dict[str, Any] | None:
     for page in pages:
         for found in re.finditer(rf"\b({_CODE})\b|([€£₹])", page.text):
             raw = found.group()
-            seen.setdefault(_SYMBOLS.get(raw, raw), (raw, page.number))
+            seen.setdefault(CURRENCY_SYMBOLS.get(raw, raw), (raw, page.number))
     if len(seen) != 1:
         return None
     code, (raw, number) = next(iter(seen.items()))
@@ -161,7 +208,7 @@ def extract_invoice(pages: Sequence[Page]) -> dict[str, Any]:
         for field in INVOICE_DEFINITION["fields"]
     }
     for key in _RULES:
-        if entry := _first(pages, key):
+        if entry := _best(pages, key):
             result[key] = entry
     if entry := _currency(pages):
         result["currency"] = entry

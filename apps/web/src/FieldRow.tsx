@@ -6,6 +6,8 @@ type Props = {
   label: string;
   type: string;
   entry: FieldEntry;
+  /** AI's guess, ready in the box so a person only has to confirm it. */
+  suggestion?: string;
   onSave: (value: string) => Promise<void>;
   onUndo: () => Promise<void>;
   /** The value as shown when not being edited. */
@@ -13,7 +15,8 @@ type Props = {
 };
 
 /** One single-value field that a person can correct. */
-export function FieldRow({ className, label, type, entry, onSave, onUndo, children }: Props) {
+export function FieldRow(props: Props) {
+  const { className, label, type, entry, suggestion, onSave, onUndo, children } = props;
   const [draft, setDraft] = useState<string | null>(null); // null: not being edited.
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +55,9 @@ export function FieldRow({ className, label, type, entry, onSave, onUndo, childr
               type="button"
               className="link reveal"
               aria-label={`Edit ${label}`}
-              onClick={() => setDraft(entry.status === "found" ? String(entry.value) : "")}
+              onClick={() =>
+                setDraft(entry.status === "found" ? String(entry.value) : (suggestion ?? ""))
+              }
             >
               Edit
             </button>

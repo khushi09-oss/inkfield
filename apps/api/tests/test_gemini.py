@@ -67,6 +67,18 @@ def server() -> Iterator[Callable[[Reply], str]]:
         http.server_close()
 
 
+def test_an_answer_cut_off_half_way_is_a_plain_failure(server: Callable[[Reply], str]) -> None:
+    def cut_off(handler: BaseHTTPRequestHandler) -> None:
+        # A chunk that promises 0x500 bytes, sends one, and hangs up.
+        handler.wfile.write(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n500\r\n{")
+        handler.close_connection = True
+
+    url = server(cut_off)
+
+    with pytest.raises(FinderError):
+        Gemini("the-key", "some-model", 5, url).find("What is the total?")
+
+
 def test_the_question_goes_out_and_the_json_answer_comes_back(
     server: Callable[[Reply], str],
 ) -> None:

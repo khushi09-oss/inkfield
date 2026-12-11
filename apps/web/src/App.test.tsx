@@ -684,3 +684,27 @@ test("finds an invoice by its vendor", async () => {
   expect(rows()).toHaveLength(1);
   expect(rows()[0]?.textContent).toContain("invoice.pdf");
 });
+
+test("shows what AI suggests for an unclear value, and offers it when editing", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json({ ...FIELDS, suggestions: { invoice_date: "2026-03-04" } });
+  render(<App />);
+  await open("invoice.pdf");
+
+  expect(await screen.findByText("AI suggests 2026-03-04")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Edit Invoice date" }));
+  expect(screen.getByLabelText<HTMLInputElement>("Invoice date").value).toBe("2026-03-04");
+});
+
+test("says when a required field is missing, without folding it away", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json({
+    ...FIELDS,
+    review: [{ location: "total", code: "missing_required", message: "No value." }],
+  });
+  render(<App />);
+  await open("invoice.pdf");
+
+  const warning = await screen.findByText("Required, but not found");
+  expect(warning.closest("details")).toBeNull();
+});

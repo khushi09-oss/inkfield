@@ -20,6 +20,16 @@ def merged(rules: dict[str, Any], accepted: dict[str, Any]) -> dict[str, Any]:
     return {**rules, **accepted}
 
 
+def test_a_long_document_sends_its_end_too() -> None:
+    pages = [page("Widget 1.00\n" * 7_000), page("Balance due: 4,321.00", 2)]
+
+    prompt = build_prompt(INVOICE_DEFINITION, pages, ["balance_due"])
+
+    assert "Balance due: 4,321.00" in prompt
+    assert "left out" in prompt  # The model is told the text has a gap.
+    assert len(prompt) < 65_000
+
+
 def test_only_fields_the_rules_did_not_settle_are_asked() -> None:
     rules = extract_invoice([page("Invoice No: INV-9\nDue date: 12/03/2026")])
 

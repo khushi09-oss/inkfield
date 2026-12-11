@@ -1,22 +1,26 @@
+/* A quiet ledger: one white sheet on a grey desk, one ink, thin rules instead of boxes. */
 :root {
-  --ink: #1f2f6e; /* blue-black fountain pen ink: the one accent */
-  --text: #1b2030;
-  --quiet: #5a6278;
+  --ink: #14161b; /* black ink: no accent colour, so colour only ever means status */
+  --text: #16181d;
+  --quiet: #666c7a;
+  --desk: #f6f6f7;
   --surface: #ffffff;
-  --side: #f5f6f9;
-  --backdrop: #e9ecf2;
-  --line: #e0e4ec;
-  --good: #17603f;
-  --good-bg: #e4f4ec;
-  --wait: #6f4a00;
-  --wait-bg: #fdf1d6;
-  --bad: #962a25;
-  --bad-bg: #fbe9e8;
+  --wash: #f1f2f5;
+  --line: #e6e7eb;
+  --edge: #d6d8de;
+  --good: #1f6b4a;
+  --wait: #7a5200;
+  --wait-bg: #fbf3e0;
+  --mark: #8b909c;
+  --bad: #922b27;
+  --bad-bg: #fbecea;
+  --serif: "Sitka Heading", "Sitka", Charter, Georgia, serif;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text);
-  background: var(--surface);
+  background: var(--desk);
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
@@ -36,11 +40,15 @@ h3 {
 }
 
 h1 {
-  font-size: 1.35rem;
+  font-family: var(--serif);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 h2 {
-  font-size: 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
 }
 
 h3 {
@@ -51,68 +59,69 @@ h3 {
 
 a {
   color: var(--ink);
+  text-underline-offset: 3px;
 }
 
 :focus-visible,
 .button:focus-within {
-  outline: 3px solid #e8a317;
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
 /* Layout */
 .shell {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   min-height: 100vh;
 }
 
 .sidebar {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1.25rem 0.75rem;
-  background: var(--side);
-  border-right: 1px solid var(--line);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 2.5rem;
+  min-height: 4rem;
+  padding: 0.75rem 2.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
 }
 
 .brand {
-  font-family: "Sitka Heading", "Sitka", Charter, Georgia, serif;
-  font-size: 1.4rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
   font-weight: 700;
   text-decoration: none;
-  padding: 0 0.5rem;
 }
 
 .sidebar nav a {
-  display: block;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  color: var(--text);
+  color: var(--quiet);
   text-decoration: none;
 }
 
 .sidebar nav a[aria-current="page"] {
-  background: #e4e8f4;
-  color: var(--ink);
+  color: var(--text);
   font-weight: 600;
 }
 
 .warning {
-  margin: auto 0 0;
-  padding: 0 0.5rem;
+  margin: 0 0 0 auto;
   font-size: 0.8rem;
   color: var(--quiet);
 }
 
 main {
+  width: 100%;
+  max-width: 88rem;
   min-width: 0;
-  padding: 1.25rem 1.75rem 2rem;
+  margin: 0 auto;
+  padding: 2rem 2.5rem 4rem;
 }
 
 main.dragging {
   outline: 2px dashed var(--ink);
   outline-offset: -8px;
-  background: #f0f3fc;
+  background: var(--wash);
 }
 
 .page-header,
@@ -120,9 +129,8 @@ main.dragging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
+  gap: 0.75rem 1rem;
+  padding-bottom: 1.5rem;
 }
 
 .page-header h1,
@@ -145,16 +153,21 @@ main.dragging {
 .filters button,
 .original-bar button {
   font: inherit;
+  font-weight: 500;
   cursor: pointer;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  padding: 0.4rem 0.85rem;
+  padding: 0.45rem 1rem;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 
 .button:hover,
-.filters button:hover {
+.filters button:hover,
+.original-bar button:hover {
   border-color: var(--ink);
 }
 
@@ -162,11 +175,14 @@ main.dragging {
   background: var(--ink);
   border-color: var(--ink);
   color: #fff;
-  font-weight: 600;
 }
 
 .button.danger {
   color: var(--bad);
+}
+
+.button.danger:hover {
+  border-color: var(--bad);
 }
 
 .button:disabled,
@@ -187,31 +203,38 @@ main.dragging {
 .toolbar {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   gap: 0.75rem;
-  margin: 1rem 0 0.5rem;
+  margin-bottom: 1rem;
 }
 
 input[type="search"] {
   font: inherit;
   flex: 1 1 14rem;
   max-width: 22rem;
-  padding: 0.4rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--surface);
 }
 
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.25rem;
+}
+
+.filters button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--quiet);
 }
 
 .filters button[aria-pressed="true"],
 .original-bar button[aria-pressed="true"] {
-  background: #e4e8f4;
-  border-color: var(--ink);
-  color: var(--ink);
-  font-weight: 600;
+  background: var(--surface);
+  border-color: var(--edge);
+  color: var(--text);
 }
 
 table {
@@ -223,14 +246,20 @@ table {
 th,
 td {
   text-align: left;
-  padding: 0.65rem 0.75rem;
+  padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--line);
 }
 
 th {
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 500;
   color: var(--quiet);
+}
+
+main > table,
+main > div > table {
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
 
 .number {
@@ -238,7 +267,7 @@ th {
 }
 
 tbody tr:hover {
-  background: var(--side);
+  background: #fafafb;
 }
 
 td.name {
@@ -248,7 +277,7 @@ td.name {
 
 td.name a {
   display: block;
-  padding: 0.65rem 0.75rem;
+  padding: 0.9rem 1.25rem;
   font-weight: 600;
   color: var(--text);
   text-decoration: none;
@@ -259,45 +288,53 @@ td.name a:hover {
   text-decoration: underline;
 }
 
+/* A dot and a word, not a coloured pill. */
 .tag {
-  display: inline-block;
-  padding: 0.05rem 0.55rem;
-  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-size: 0.8rem;
-  font-weight: 600;
   white-space: nowrap;
-  background: var(--backdrop);
   color: var(--quiet);
 }
 
+.tag::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .tag-done {
-  background: var(--good-bg);
   color: var(--good);
 }
 
 .tag-waiting,
 .tag-reading,
 .tag-needs_ocr {
-  background: var(--wait-bg);
   color: var(--wait);
 }
 
 .tag-failed {
-  background: var(--bad-bg);
   color: var(--bad);
 }
 
 .drop-area {
-  margin-top: 1.5rem;
-  padding: 4rem 1.5rem;
+  padding: 6rem 1.5rem;
   text-align: center;
-  border: 2px dashed #bcc4da;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px dashed var(--edge);
+  border-radius: 12px;
 }
 
 .drop-area p,
 .hint {
   color: var(--quiet);
+}
+
+.hint {
+  font-size: 0.85rem;
 }
 
 .notice {
@@ -306,9 +343,10 @@ td.name a:hover {
   align-items: center;
   gap: 0.75rem;
   margin: 0 0 1rem;
-  padding: 0.6rem 0.9rem;
-  border: 1px solid currentColor;
-  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
 }
 
 .notice p {
@@ -317,11 +355,8 @@ td.name a:hover {
 
 .problem {
   background: var(--bad-bg);
+  border-color: transparent;
   color: var(--bad);
-}
-
-.confirm {
-  margin-top: 1rem;
 }
 
 .confirm p {
@@ -331,14 +366,19 @@ td.name a:hover {
 /* Review: the original beside what was read */
 .back {
   flex-basis: 100%;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  color: var(--quiet);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
 }
 
 .review {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 1.25rem;
-  margin-top: 1rem;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 2rem;
   align-items: start;
 }
 
@@ -347,10 +387,11 @@ td.name a:hover {
   top: 1rem;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 11rem);
+  height: calc(100vh - 2rem);
   min-height: 24rem;
-  background: var(--backdrop);
-  border-radius: 8px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -358,8 +399,8 @@ td.name a:hover {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--side);
+  padding: 0.65rem 1rem;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
   font-size: 0.85rem;
 }
@@ -386,7 +427,7 @@ td.name a:hover {
   place-items: center;
   min-height: 0;
   overflow: auto;
-  padding: 1rem;
+  padding: 1.5rem;
 }
 
 .picture:has(.actual) {
@@ -397,7 +438,7 @@ td.name a:hover {
   max-width: 100%;
   max-height: 100%;
   background: #fff;
-  box-shadow: 0 2px 12px rgb(31 47 110 / 0.15);
+  box-shadow: 0 8px 30px rgb(27 42 86 / 0.12);
 }
 
 .picture img.actual {
@@ -405,24 +446,47 @@ td.name a:hover {
   max-height: none;
 }
 
+.panel {
+  padding: 1.75rem 2rem 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
 .panel h2 {
-  margin: 1.25rem 0 0.5rem;
+  margin: 2.25rem 0 0.75rem;
+}
+
+.panel p > .button + .hint {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.panel h2#fields-found {
+  margin-top: 0;
+  color: var(--quiet);
+  font-weight: 500;
 }
 
 .banner {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  margin: 0;
+  margin: 0 0 0.5rem;
   padding: 0.7rem 0.9rem;
   border-radius: 8px;
   background: var(--wait-bg);
   color: var(--wait);
 }
 
+/* The tag by the title already says "Read", so this is only for screen readers. */
 .banner-done {
-  background: var(--good-bg);
-  color: var(--good);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .banner-failed {
@@ -446,18 +510,12 @@ td.name a:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
 /* What was read keeps the paper sheet and its ruled margin. */
 .sheet {
   margin-bottom: 0.75rem;
-  padding: 0.75rem 1rem 0.9rem;
+  padding: 1rem 1.25rem;
   border: 1px solid var(--line);
-  border-left: 3px solid #e3a9a6;
+  border-left: 2px solid #e3b4b1;
   border-radius: 4px;
 }
 
@@ -467,7 +525,7 @@ td.name a:hover {
   overflow-wrap: anywhere;
   font-family: "Sitka Text", "Sitka", Charter, Georgia, serif;
   font-variant-numeric: lining-nums; /* Amounts must be easy to scan. */
-  line-height: 1.65;
+  line-height: 1.7;
 }
 
 dl {
@@ -485,79 +543,45 @@ dd {
   margin: 0;
 }
 
-@media (max-width: 62rem) {
-  .review {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .original {
-    position: static;
-    height: 60vh;
-  }
-}
-
-@media (max-width: 40rem) {
-  .shell {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-
-  .sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    padding: 0.75rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .warning {
-    flex-basis: 100%;
-    margin: 0;
-  }
-
-  main {
-    padding: 1rem;
-  }
-
-  .extra {
-    display: none;
-  }
-}
-
 /* The answer first. */
 .summary {
-  margin: 0 0 1rem;
+  margin: 0.5rem 0 1.5rem;
 }
 
 .summary p {
   margin: 0;
 }
 
-.summary-total {
-  font-family: "Sitka Display", "Sitka", Charter, Georgia, serif;
-  font-size: 2rem;
-  font-weight: 700;
+.summary .summary-total {
+  margin: 0.15rem 0;
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  font-weight: 600;
   font-variant-numeric: lining-nums tabular-nums;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
 }
 
 .summary .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+  margin-top: 0.9rem;
+  font-size: 0.8rem;
 }
 
-/* The ink says who wrote it: black was read, amber needs checking, blue is yours. */
+/* A dotted line means AI filled it in, so a person should check it. */
 .ink-gemini {
-  text-decoration: underline 2px #e8a317;
-  text-underline-offset: 4px;
+  text-decoration: underline dotted var(--mark) 2px;
+  text-underline-offset: 5px;
 }
 
-.ink-person {
-  color: #1d4ed8;
+.edited {
+  margin-left: 0.5rem;
+  color: var(--quiet);
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .ink-block {
@@ -565,8 +589,8 @@ dd {
 }
 
 .ink-block.ink-gemini {
-  padding-left: 0.6rem;
-  border-left: 3px solid #e8a317;
+  padding-left: 0.75rem;
+  border-left: 2px dotted var(--mark);
 }
 
 .sr-only {
@@ -580,14 +604,17 @@ dd {
 
 .fields {
   grid-template-columns: minmax(0, 1fr);
-  padding: 0.75rem 0;
+  gap: 0;
+  padding: 0.5rem 0;
   border-top: 1px solid var(--line);
 }
 
 .field {
   display: grid;
   grid-template-columns: 11rem minmax(0, 1fr);
-  gap: 0.35rem 1rem;
+  gap: 0.25rem 1rem;
+  align-items: baseline;
+  padding: 0.45rem 0;
 }
 
 .muted {
@@ -595,20 +622,21 @@ dd {
 }
 
 .check {
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--wait-bg);
-  color: var(--wait);
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-weight: 600;
 }
 
 .page {
-  margin-left: 0.5rem;
-  font-size: 0.8rem;
+  margin-left: 0.6rem;
+  font-size: 0.75rem;
 }
 
 .fields-parties {
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.5rem;
+  padding: 1.25rem 0;
 }
 
 .fields-parties .field,
@@ -618,8 +646,13 @@ dd {
 
 .fields-parties dt,
 .fields-lists dt {
-  margin-bottom: 0.25rem;
-  font-weight: 600;
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.fields-lists {
+  gap: 0.75rem;
+  padding: 1rem 0;
 }
 
 .group {
@@ -633,23 +666,61 @@ dd {
 
 .items-table th,
 .items-table td {
-  padding: 0.3rem 0.5rem 0.3rem 0;
+  padding: 0.45rem 0 0.45rem 1rem;
+  text-align: right;
 }
 
-.field-total {
-  padding-top: 0.35rem;
-  border-top: 2px solid var(--text);
-  font-weight: 700;
+.items-table th:first-child,
+.items-table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.items-table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Amounts line up on the right, so they can be added by eye. */
+.fields-amounts .field {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.fields-amounts dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Edit and Undo go before the number, so the numbers stay in one column. */
+.fields-amounts dd > button.link {
+  order: -1;
+  margin: 0 0.75rem 0 0;
+}
+
+.fields-amounts .field-total {
+  margin-top: 0.35rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--text);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.field-total dt {
+  color: var(--text);
 }
 
 .missing {
-  padding: 0.75rem 0;
+  padding: 0.9rem 0;
   border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .missing summary {
   cursor: pointer;
   color: var(--quiet);
+  font-size: 0.85rem;
 }
 
 .missing .fields {
@@ -658,15 +729,20 @@ dd {
 }
 
 button.link {
-  margin-left: 0.6rem;
+  margin-left: 0.75rem;
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--quiet);
   font: inherit;
-  font-size: 0.85em;
+  font-size: 0.8rem;
   text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
+}
+
+button.link:hover {
+  color: var(--ink);
 }
 
 /* Edit shows on the row being pointed at or reached by keyboard. Touch screens always show it. */
@@ -690,6 +766,57 @@ button.link {
 
 .edit input {
   min-width: 0;
-  padding: 0.35rem 0.5rem;
+  padding: 0.4rem 0.65rem;
   font: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+
+  .button,
+  .filters button {
+    transition: none;
+  }
+}
+
+@media (max-width: 62rem) {
+  .review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .original {
+    position: static;
+    height: 60vh;
+  }
+}
+
+@media (max-width: 40rem) {
+  .sidebar {
+    padding: 0.75rem 1rem;
+  }
+
+  .warning {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  main {
+    padding: 1.25rem 1rem 3rem;
+  }
+
+  .panel {
+    padding: 1.25rem 1rem;
+  }
+
+  .field {
+    grid-template-columns: 8rem minmax(0, 1fr);
+  }
+
+  .extra {
+    display: none;
+  }
 }

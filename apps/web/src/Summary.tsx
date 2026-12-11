@@ -3,8 +3,8 @@ import type { FieldEntry, Fields } from "./api/documents";
 const textOf = (entry?: FieldEntry) =>
   entry?.status === "found" && typeof entry.value === "string" ? entry.value : null;
 
-/** Who wrote a value decides its ink. */
-const inkOf = (entry?: FieldEntry) => (entry?.method ? `ink-${entry.method}` : undefined);
+/** Values AI filled in carry the same dotted mark here as in the list. */
+const inkOf = (entry?: FieldEntry) => (entry?.method === "gemini" ? "ink-gemini" : undefined);
 
 /** The answer first: who it is from, how much, by when, and what still needs a person. */
 export function Summary({ fields }: { fields: Fields }) {
@@ -15,7 +15,6 @@ export function Summary({ fields }: { fields: Fields }) {
   const toCheck = entries.filter(
     (e) => e.status === "unreadable" || (e.status === "found" && e.method === "gemini"),
   ).length;
-  const corrected = entries.some((e) => e.method === "person");
 
   return (
     <div className="summary">
@@ -26,11 +25,10 @@ export function Summary({ fields }: { fields: Fields }) {
         </p>
       )}
       {textOf(due) && <p className={inkOf(due)}>{`Due ${textOf(due)}`}</p>}
-      {(toCheck > 0 || corrected) && (
+      {toCheck > 0 && (
         <p className="legend">
-          {toCheck > 0 && <span className="check">{`${toCheck} to check`}</span>}
-          {toCheck > 0 && <span className="ink-gemini">Underlined: filled by AI or unclear</span>}
-          {corrected && <span className="ink-person">Blue: your changes</span>}
+          <span className="check">{`${toCheck} to check`}</span>
+          <span className="muted">A dotted underline means AI filled it in.</span>
         </p>
       )}
     </div>

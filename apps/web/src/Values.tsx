@@ -17,22 +17,22 @@ function foundParts(value: unknown): [string, FieldEntry][] {
     .sort(([a], [b]) => rank(a) - rank(b));
 }
 
-/** A value, coloured by who wrote it. The note says the same for those who cannot see colour. */
+/** A value, marked by who wrote it. */
 export function Ink({ entry, children }: { entry: FieldEntry; children: ReactNode }) {
-  const note =
-    entry.method === "gemini"
-      ? "filled by AI, check it"
-      : entry.method === "person"
-        ? "corrected by you"
-        : null;
-  // Groups and tables get a coloured edge; single values get an underline.
+  const byAi = entry.method === "gemini";
+  const byPerson = entry.method === "person";
+  // Groups and tables get a dotted edge; single values get an underline.
   const block = typeof entry.value === "object" && entry.value !== null;
   const Tag = block ? "div" : "span";
-  const ink = note ? `ink ink-${entry.method}` : "ink";
+  const ink = byAi ? "ink ink-gemini" : "ink";
   return (
-    <Tag className={block ? `${ink} ink-block` : ink} title={note ?? undefined}>
+    <Tag
+      className={block ? `${ink} ink-block` : ink}
+      title={byAi ? "Filled by AI, check it" : undefined}
+    >
       {children}
-      {note && <span className="sr-only"> ({note})</span>}
+      {byAi && <span className="sr-only"> (filled by AI, check it)</span>}
+      {byPerson && <span className="edited">corrected by you</span>}
     </Tag>
   );
 }

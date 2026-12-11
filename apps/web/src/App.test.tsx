@@ -48,6 +48,17 @@ const FIELDS = {
     total: NOT_FOUND,
   },
   review: [],
+  ai: { available: false, ran: false },
+};
+const askOf = (id: string) => `POST /api/documents/${id}/fields/ai`;
+const withGemini = (ran: boolean) => ({ ...FIELDS, ai: { available: true, ran } });
+const SELLER = {
+  status: "found",
+  method: "gemini",
+  value: {
+    name: { status: "found", value: "Seller Ltd", method: "gemini" },
+    tax_id: { status: "not_found", value: null },
+  },
 };
 const called = (route: string) => calls.filter((call) => call.route === route);
 
@@ -408,4 +419,52 @@ test("says when the fields cannot be loaded", async () => {
   await open("invoice.pdf");
 
   expect(await screen.findByText("The fields could not be read.")).toBeDefined();
+});
+
+test("says Gemini is switched off, and offers no button", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+
+  await open("invoice.pdf");
+
+  expect(await screen.findByText(/Gemini is switched off/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Ask Gemini/ })).toBeNull();
+});
+
+test("asks Gemini only when the button is pressed, and marks what it found", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json(withGemini(false));
+  routes[askOf(PDF.id)] = json({
+    ...withGemini(true),
+    fields: { ...FIELDS.fields, total: SELLER },
+  });
+  render(<App />);
+  await open("invoice.pdf");
+
+  const button = await screen.findByRole("button", { name: "Ask Gemini for the missing fields" });
+  expect(screen.getByText(/Sends this document.s text to Google/)).toBeDefined();
+  expect(called(askOf(PDF.id))).toHaveLength(0);
+
+  fireEvent.click(button);
+
+  expect(await screen.findByText("Seller Ltd")).toBeDefined();
+  expect(screen.getAllByText(/found by Gemini/i).length).toBeGreaterThan(0);
+  expect(screen.getByText(/Rules and Gemini found 2 of 3 fields/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Ask Gemini/ })).toBeNull();
+  const post = called(askOf(PDF.id))[0]?.init;
+  expect(post?.headers).toEqual({ "Content-Type": "application/json" });
+});
+
+test("shows why Gemini could not help and lets the person try again", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json(withGemini(false));
+  routes[askOf(PDF.id)] = json({ detail: "Gemini could not be reached." }, 502);
+  render(<App />);
+  await open("invoice.pdf");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Ask Gemini for the missing fields" }));
+
+  expect(await screen.findByText("Gemini could not be reached.")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Ask Gemini for the missing fields" })).toBeDefined();
+  expect(screen.getByText("INV-9")).toBeDefined(); // The rules' fields stay.
 });

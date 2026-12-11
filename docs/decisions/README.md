@@ -12,3 +12,4 @@ Copy [template.md](template.md) for a new record. Alternatives were written down
 - [ADR 0008: Background job queue](0008-job-queue.md)
 - [ADR 0009: Schema format and versioning](0009-schema-format.md)
 - [ADR 0010: Upload checking and storage](0010-upload-storage.md)
+- [ADR 0011: Gemini as the first language-model field finder](0011-gemini-field-finder.md)

@@ -23,6 +23,7 @@ export type FieldEntry = {
   value: unknown;
   raw_text?: string;
   source?: { page: number };
+  method?: string;
 };
 
 /** What was found in a document, one entry per field of the definition. */
@@ -30,6 +31,8 @@ export type Fields = {
   definition: { fields: { key: string }[] };
   fields: Record<string, FieldEntry>;
   review: { location: string; code: string; message: string }[];
+  /** Gemini can be asked only when it is switched on; `ran` once it has been asked. */
+  ai: { available: boolean; ran: boolean };
 };
 
 export const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
@@ -70,7 +73,11 @@ async function readJson<T>(response: Response, looksRight: (body: unknown) => bo
 
 const isDocument = (body: unknown) => typeof body === "object" && body !== null && "id" in body;
 const isFields = (body: unknown) =>
-  typeof body === "object" && body !== null && "fields" in body && "definition" in body;
+  typeof body === "object" &&
+  body !== null &&
+  "fields" in body &&
+  "definition" in body &&
+  "ai" in body;
 const isReading = (body: unknown) =>
   typeof body === "object" && body !== null && "status" in body && "pages" in body;
 
@@ -109,4 +116,13 @@ export async function startReading(id: string): Promise<Reading> {
 
 export async function getFields(id: string): Promise<Fields> {
   return readJson(await send(`/documents/${id}/fields`), isFields);
+}
+
+/** Sends this document's text to Gemini, so call it only when the person asks. */
+export async function askGemini(id: string): Promise<Fields> {
+  const response = await send(`/documents/${id}/fields/ai`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  return readJson(response, isFields);
 }

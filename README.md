@@ -2,7 +2,7 @@
 
 A schema-driven document extraction platform.
 
-**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. Simple rules find invoice fields in digital PDFs and the page shows them. OCR for scans and photos, language models, review and export are not built.
+**Status: early.** You can define, check, version and read schemas, upload, list and delete documents, and have the text inside digital PDFs read in the background. A web page does upload (including drag and drop), a searchable list, the original beside its text, and delete; schemas are managed through the API. Simple rules find invoice fields in digital PDFs and the page shows them. Gemini, off by default, can fill the fields the rules missed when you press a button (made-up documents only). OCR for scans and photos, review and export are not built.
 
 ## Problem
 
@@ -10,7 +10,7 @@ Useful data is locked in invoices, receipts, contracts, forms and reports. Tools
 
 ## Objectives
 
-Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. The [schema system](docs/architecture/schemas.md), [document upload](docs/architecture/documents.md) [reading digital PDFs](docs/architecture/reading.md) and [finding fields with rules](docs/architecture/fields.md) are implemented.
+Let a user define what to extract (a schema), process documents with rules, specialist models and language models, check the results by hand, and export them. The [schema system](docs/architecture/schemas.md), [document upload](docs/architecture/documents.md) [reading digital PDFs](docs/architecture/reading.md) and [finding fields with rules and Gemini](docs/architecture/fields.md) are implemented.
 
 ## Stack
 
@@ -95,7 +95,7 @@ docs/       engineering documentation
 - [Schemas](docs/architecture/schemas.md)
 - [Document upload](docs/architecture/documents.md)
 - [Reading digital PDFs](docs/architecture/reading.md)
-- [Finding fields with rules](docs/architecture/fields.md)
+- [Finding fields with rules and Gemini](docs/architecture/fields.md)
 - [Decisions](docs/decisions/README.md)
 - [Setup and conventions](docs/development/setup.md), [security](docs/development/security.md)
 - API reference: `/docs` on the running server

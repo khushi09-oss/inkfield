@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     max_image_megapixels: int = Field(50, gt=0)
     check_timeout_seconds: float = Field(10, gt=0)
     storage_dir: Path = REPOSITORY_ROOT / "var" / "documents"
+    # Gemini is used only when it is switched on and a key is given. It sends document text to
+    # Google, so keep it off until logins and consent exist, and use made-up documents only.
+    gemini_enabled: bool = False
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = Field("gemini-3.5-flash-lite", pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    gemini_timeout_seconds: float = Field(30, gt=0)
 
     @field_validator("storage_dir")
     @classmethod

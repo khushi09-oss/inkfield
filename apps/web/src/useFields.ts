@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { askGemini, getFields, type Fields } from "./api/documents";
+import { askGemini, correctField, getFields, undoCorrection, type Fields } from "./api/documents";
 
 type Loaded = { id: string; fields: Fields | null; problem: string | null };
 
@@ -30,6 +30,22 @@ export function useFields(id: string, ready: boolean) {
       .finally(() => setAsking(false));
   }, [id]);
 
+  const correct = useCallback(
+    async (key: string, value: string) => {
+      const fields = await correctField(id, key, value);
+      setLoaded({ id, fields, problem: null });
+    },
+    [id],
+  );
+
+  const undo = useCallback(
+    async (key: string) => {
+      const fields = await undoCorrection(id, key);
+      setLoaded({ id, fields, problem: null });
+    },
+    [id],
+  );
+
   // What was loaded for another document, or before a re-reading, is not shown.
   const current = ready && loaded?.id === id ? loaded : null;
   return {
@@ -37,6 +53,8 @@ export function useFields(id: string, ready: boolean) {
     problem: current?.problem ?? null,
     ask,
     asking,
+    correct,
+    undo,
     askProblem: askProblem?.id === id ? askProblem.message : null,
   };
 }

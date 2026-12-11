@@ -18,6 +18,8 @@ export function Review({ document, onDeleted }: Props) {
     ask,
     asking,
     askProblem,
+    correct,
+    undo,
   } = useFields(document.id, reading?.status === "done");
   const [actionProblem, setActionProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -115,7 +117,15 @@ export function Review({ document, onDeleted }: Props) {
               <h2 id="fields-found">Fields</h2>
               {fieldsProblem && <p className="hint">{fieldsProblem}</p>}
               {askProblem && <p className="hint">{askProblem}</p>}
-              {fields && <FieldList fields={fields} asking={asking} onAsk={ask} />}
+              {fields && (
+                <FieldList
+                  fields={fields}
+                  asking={asking}
+                  onAsk={ask}
+                  onSave={correct}
+                  onUndo={undo}
+                />
+              )}
             </section>
           )}
 

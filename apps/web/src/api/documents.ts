@@ -28,7 +28,7 @@ export type FieldEntry = {
 
 /** What was found in a document, one entry per field of the definition. */
 export type Fields = {
-  definition: { fields: { key: string }[] };
+  definition: { fields: { key: string; type: string }[] };
   fields: Record<string, FieldEntry>;
   review: { location: string; code: string; message: string }[];
   /** Gemini can be asked only when it is switched on; `ran` once it has been asked. */
@@ -125,4 +125,19 @@ export async function askGemini(id: string): Promise<Fields> {
     headers: { "Content-Type": "application/json" },
   });
   return readJson(response, isFields);
+}
+
+/** Save a person's value for one field. An empty value means it is not on the document. */
+export async function correctField(id: string, key: string, value: string): Promise<Fields> {
+  const response = await send(`/documents/${id}/fields/${key}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  return readJson(response, isFields);
+}
+
+/** Drop a correction, so what was found shows again. */
+export async function undoCorrection(id: string, key: string): Promise<Fields> {
+  return readJson(await send(`/documents/${id}/fields/${key}`, { method: "DELETE" }), isFields);
 }

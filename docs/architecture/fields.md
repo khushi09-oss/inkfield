@@ -19,6 +19,19 @@ the reading is `done`, so scans and photos have no fields yet.
 
 Code: `domain/extract_rules.py`, `domain/invoice.py`, `api/fields.py`.
 
+## Correcting a field
+
+A person can change any single-value field (text, date or amount). Groups and lists, such as the seller and line items, cannot be changed yet.
+
+| Request | Does |
+|---|---|
+| `PUT /documents/{id}/fields/{key}` | `{"value": "275.00"}` saves it; empty or `null` means it is not on the document |
+| `DELETE /documents/{id}/fields/{key}` | undoes it, showing what was found again |
+
+Errors: 404 unknown or not correctable field, 409 not read yet, 422 value does not fit the field.
+
+A correction wins over the rules and Gemini, shows `method: "person"`, and is kept when the document is read again; deleting the document deletes it. It is stored in `document_correction`, with what was shown before the first correction, so later we can measure what people change.
+
 ## Accuracy
 
 On six made-up invoices (`tests/test_accuracy.py`) the rules get 26 of 36 fields right, miss 10 and give no wrong value. The misses are values on the line below their label, a second field on the same line, and unfamiliar labels. This shows where the rules fail, not how they would do on real documents. Gemini has not been measured.

@@ -1,0 +1,98 @@
+import { useState, type FormEvent, type ReactNode } from "react";
+import type { FieldEntry } from "./api/documents";
+
+type Props = {
+  label: string;
+  type: string;
+  entry: FieldEntry;
+  onSave: (value: string) => Promise<void>;
+  onUndo: () => Promise<void>;
+  /** The value as shown when not being edited. */
+  children: ReactNode;
+};
+
+/** One single-value field that a person can correct. */
+export function FieldRow({ label, type, entry, onSave, onUndo, children }: Props) {
+  const [draft, setDraft] = useState<string | null>(null); // null: not being edited.
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function act(action: () => Promise<void>) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await action();
+      setDraft(null);
+    } catch (error) {
+      setProblem((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent) {
+    event.preventDefault(); // Without this the browser reloads the page.
+    if (draft !== null) void act(() => onSave(draft));
+  }
+
+  function close() {
+    setDraft(null);
+    setProblem(null);
+  }
+
+  return (
+    <div className="field">
+      <dt>{label}</dt>
+      <dd>
+        {draft === null ? (
+          <>
+            {children}
+            <button
+              type="button"
+              className="link"
+              aria-label={`Edit ${label}`}
+              onClick={() => setDraft(entry.status === "found" ? String(entry.value) : "")}
+            >
+              Edit
+            </button>
+            {entry.method === "person" && (
+              <button
+                type="button"
+                className="link"
+                aria-label={`Undo your change to ${label}`}
+                disabled={busy}
+                onClick={() => void act(onUndo)}
+              >
+                Undo
+              </button>
+            )}
+          </>
+        ) : (
+          <form className="edit" onSubmit={save}>
+            <input
+              aria-label={label}
+              type={type === "date" ? "date" : "text"}
+              inputMode={type === "decimal" ? "decimal" : undefined}
+              value={draft}
+              autoFocus
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => event.key === "Escape" && close()}
+            />
+            <button type="submit" className="button primary" disabled={busy}>
+              Save
+            </button>
+            <button type="button" className="button" onClick={close}>
+              Cancel
+            </button>
+            <span className="hint">Leave empty if it is not on the document.</span>
+          </form>
+        )}
+        {problem && (
+          <p role="alert" className="hint">
+            {problem}
+          </p>
+        )}
+      </dd>
+    </div>
+  );
+}

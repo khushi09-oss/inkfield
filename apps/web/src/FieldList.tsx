@@ -1,5 +1,6 @@
 import type { FieldEntry, Fields } from "./api/documents";
 import { labelOf } from "./describe";
+import { FieldRow } from "./FieldRow";
 
 /** A found value, whether plain text, a group of values (a seller) or a list (line items). */
 function Value({ entry }: { entry: FieldEntry }) {
@@ -33,8 +34,18 @@ function Value({ entry }: { entry: FieldEntry }) {
   return <bdi>{String(value)}</bdi>;
 }
 
+const EDITABLE = ["string", "date", "decimal"]; // The server allows the same ones.
+
 function show(entry: FieldEntry) {
-  if (entry.status === "not_found") return <span className="muted">Not found</span>;
+  const corrected = entry.method === "person" && <span className="muted"> · corrected by you</span>;
+  if (entry.status === "not_found") {
+    return (
+      <>
+        <span className="muted">{corrected ? "Not on the document" : "Not found"}</span>
+        {corrected}
+      </>
+    );
+  }
   if (entry.status === "unreadable") {
     return (
       <>
@@ -47,14 +58,21 @@ function show(entry: FieldEntry) {
       <Value entry={entry} />
       {entry.source && <span className="muted"> · page {entry.source.page}</span>}
       {entry.method === "gemini" && <span className="check"> · found by Gemini, check it</span>}
+      {corrected}
     </>
   );
 }
 
-type Props = { fields: Fields; asking: boolean; onAsk: () => void };
+type Props = {
+  fields: Fields;
+  asking: boolean;
+  onAsk: () => void;
+  onSave: (key: string, value: string) => Promise<void>;
+  onUndo: (key: string) => Promise<void>;
+};
 
 /** What was found, field by field. Anything unsure is marked for a person to check. */
-export function FieldList({ fields, asking, onAsk }: Props) {
+export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
   const keys = fields.definition.fields.map((field) => field.key);
   const found = keys.filter((key) => fields.fields[key]?.status === "found").length;
   const { available, ran } = fields.ai;
@@ -79,14 +97,26 @@ export function FieldList({ fields, asking, onAsk }: Props) {
         <p className="hint">Gemini is switched off, so only simple rules ran.</p>
       )}
       <dl className="fields">
-        {keys.map((key) => {
+        {fields.definition.fields.map(({ key, type }) => {
           const entry = fields.fields[key];
-          return entry ? (
+          if (!entry) return null;
+          return EDITABLE.includes(type) ? (
+            <FieldRow
+              key={key}
+              label={labelOf(key)}
+              type={type}
+              entry={entry}
+              onSave={(value) => onSave(key, value)}
+              onUndo={() => onUndo(key)}
+            >
+              {show(entry)}
+            </FieldRow>
+          ) : (
             <div key={key} className="field">
               <dt>{labelOf(key)}</dt>
               <dd>{show(entry)}</dd>
             </div>
-          ) : null;
+          );
         })}
       </dl>
     </>

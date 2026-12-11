@@ -550,3 +550,28 @@ dd {
   margin: 0;
   padding-left: 1.1rem;
 }
+
+button.link {
+  margin-left: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85em;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.edit input {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  font: inherit;
+}

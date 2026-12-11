@@ -5,16 +5,22 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from inkfield.api.documents import UPLOAD_PATH
-from inkfield.api.errors import Problem
+from inkfield.api.errors import InvalidRequest, Problem
 from inkfield.domain.ai_fields import FieldFinder, FinderError, accept, build_prompt, keys_to_ask
+from inkfield.domain.corrections import (
+    check_correction,
+    clean_value,
+    corrected_entry,
+    editable_field,
+)
 from inkfield.domain.extract_rules import extract_invoice
 from inkfield.domain.invoice import INVOICE_DEFINITION
 from inkfield.domain.reading import DONE, Page, ReadLimits, describe
 from inkfield.domain.result import check_result
-from inkfield.infrastructure import ai_fields, readings
+from inkfield.infrastructure import ai_fields, corrections, readings
 from inkfield.infrastructure import documents as records
 
 logger = logging.getLogger(__name__)
@@ -47,12 +53,26 @@ def _pages(request: Request, document_id: uuid.UUID) -> list[Page]:
     return list(reading.pages)
 
 
-def _answer(request: Request, pages: list[Page], saved: dict[str, Any] | None) -> Fields:
+def _found(pages: list[Page], saved: dict[str, Any] | None) -> dict[str, Any]:
     """Rules first; what Gemini found fills only the fields the rules did not settle."""
     result = extract_invoice(pages)
     for key, entry in (saved or {}).items():
         if key in result and result[key].get("status") != "found":
             result[key] = entry
+    return result
+
+
+def _answer(
+    request: Request,
+    document_id: uuid.UUID,
+    pages: list[Page],
+    saved: dict[str, Any] | None,
+) -> Fields:
+    """What was found, with a person's corrections on top."""
+    result = _found(pages, saved)
+    for key, value in corrections.get(request.app.state.engine, document_id).items():
+        if key in result:
+            result[key] = corrected_entry(value)
     issues = check_result(INVOICE_DEFINITION, result)
     if any(issue.severity == "error" for issue in issues):  # A fault in our code, not the file.
         logger.error("the invoice fields made an invalid result: %s", [i.code for i in issues])
@@ -66,7 +86,8 @@ def _answer(request: Request, pages: list[Page], saved: dict[str, Any] | None) -
 def fields(document_id: uuid.UUID, request: Request) -> Fields:
     """Fields found with simple rules, plus any Gemini was asked for, built on each request."""
     pages = _pages(request, document_id)
-    return _answer(request, pages, ai_fields.get(request.app.state.engine, document_id))
+    saved = ai_fields.get(request.app.state.engine, document_id)
+    return _answer(request, document_id, pages, saved)
 
 
 @router.post(FIELDS_PATH + "/ai", responses={404: {}, 409: {}, 502: {}, 503: {}})
@@ -90,7 +111,45 @@ def ask_ai(document_id: uuid.UUID, request: Request) -> Fields:
             status.HTTP_409_CONFLICT,
             "The document was read again while Gemini was working. Ask again.",
         )
-    return _answer(request, pages, accepted)
+    return _answer(request, document_id, pages, accepted)
+
+
+class Correction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    value: str | None  # Empty or null: it is not on the document.
+
+
+def _editable(key: str) -> dict[str, Any]:
+    spec = editable_field(INVOICE_DEFINITION, key)
+    if spec is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "This field cannot be corrected.")
+    return spec
+
+
+@router.put(FIELDS_PATH + "/{key}", responses={404: {}, 409: {}, 422: {}})
+def correct(document_id: uuid.UUID, key: str, body: Correction, request: Request) -> Fields:
+    """Save a person's value for one field."""
+    engine = request.app.state.engine
+    pages = _pages(request, document_id)
+    value = clean_value(body.value)
+    if issues := check_correction(_editable(key), value):
+        raise InvalidRequest(
+            [Problem(location=i.location, code=i.code, message=i.message) for i in issues]
+        )
+    saved = ai_fields.get(engine, document_id)
+    corrections.save(engine, document_id, key, value, _found(pages, saved)[key])
+    return _answer(request, document_id, pages, saved)
+
+
+@router.delete(FIELDS_PATH + "/{key}", responses={404: {}, 409: {}})
+def undo(document_id: uuid.UUID, key: str, request: Request) -> Fields:
+    """Drop a correction, showing what was found again."""
+    engine = request.app.state.engine
+    pages = _pages(request, document_id)
+    _editable(key)
+    corrections.remove(engine, document_id, key)
+    return _answer(request, document_id, pages, ai_fields.get(engine, document_id))
 
 
 def install(app: FastAPI) -> None:

@@ -645,3 +645,42 @@ test("never puts an unclear value in the download, and names your corrections", 
     corrected: ["total"],
   });
 });
+
+const SUMMARY = {
+  vendor: "Bluefern Ltd",
+  total: "168.00",
+  currency: "EUR",
+  due_date: "2026-12-31",
+  to_check: 2,
+};
+
+test("shows who each invoice is from, how much, by when, and what to check", async () => {
+  routes["GET /api/documents"] = json([{ ...PDF, summary: SUMMARY }]);
+  render(<App />);
+  await listed();
+
+  const row = rows()[0]?.textContent;
+  expect(row).toContain("Bluefern Ltd");
+  expect(row).toContain("EUR 168.00");
+  expect(row).toContain("2026-12-31");
+  expect(row).toContain("2 to check");
+});
+
+test("says when no total was found", async () => {
+  const summary = { ...SUMMARY, total: null, to_check: 0 };
+  routes["GET /api/documents"] = json([{ ...PDF, summary }]);
+  render(<App />);
+  await listed();
+
+  expect(rows()[0]?.textContent).toContain("No total found");
+});
+
+test("finds an invoice by its vendor", async () => {
+  routes["GET /api/documents"] = json([{ ...PDF, summary: SUMMARY }, PHOTO]);
+  render(<App />);
+  await listed();
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "bluefern" } });
+  expect(rows()).toHaveLength(1);
+  expect(rows()[0]?.textContent).toContain("invoice.pdf");
+});

@@ -7,8 +7,20 @@ export type DocumentSummary = {
   created_at: string;
 };
 
-/** A document in the list also says where its reading stands. */
-export type ListedDocument = DocumentSummary & { reading_status: ReadingStatus };
+/** The few things a person scans a list of invoices for. */
+export type InvoiceSummary = {
+  vendor: string | null;
+  total: string | null;
+  currency: string | null;
+  due_date: string | null;
+  to_check: number;
+};
+
+/** A document in the list also says where its reading stands, and once read, what it holds. */
+export type ListedDocument = DocumentSummary & {
+  reading_status: ReadingStatus;
+  summary?: InvoiceSummary | null;
+};
 
 export const fileUrl = (id: string) => `/api/documents/${id}/file`;
 

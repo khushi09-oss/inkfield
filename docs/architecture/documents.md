@@ -9,7 +9,7 @@ Checking runs in a separate process with a time limit and a memory limit (1 GB b
 | Request | Does |
 |---|---|
 | `POST /documents` | uploads one file (201) |
-| `GET /documents` | lists records, newest first, each with its `reading_status` |
+| `GET /documents` | lists records, newest first, each with its `reading_status` and, once read, a `summary`: `vendor`, `total`, `currency`, `due_date` and `to_check` (fields filled by AI or unclear). Corrections are included |
 | `GET /documents/{id}` | one record |
 | `GET /documents/{id}/fields` | invoice fields [found with rules](fields.md), once the reading is done |
 | `GET /documents/{id}/file` | the original file, unchanged, for showing in the web page |

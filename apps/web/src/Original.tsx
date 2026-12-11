@@ -24,7 +24,7 @@ export function Original({ document }: { document: DocumentSummary }) {
       </div>
       {isPdf ? (
         // Thumbnails closed and the page fitted to the width, or little of it is visible.
-        <iframe title="Original document" src={`${url}#navpanes=0&view=FitH`} />
+        <iframe title="Original document" src={`${url}#toolbar=0&navpanes=0&view=FitH`} />
       ) : broken ? (
         <p className="hint">The picture could not be shown.</p>
       ) : (

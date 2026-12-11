@@ -14,7 +14,13 @@
   --mark: #8b909c;
   --bad: #922b27;
   --bad-bg: #fbecea;
+  --on-ink: #ffffff;
+  --paper: #ffffff;
+  --hover: #fafafb;
+  --margin-rule: #e3b4b1;
+  --shadow: rgb(20 22 27 / 0.1);
   --serif: "Sitka Heading", "Sitka", Charter, Georgia, serif;
+  --reading: "Sitka Text", "Sitka", Charter, Georgia, serif;
   font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.55;
@@ -27,6 +33,11 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
 }
@@ -37,6 +48,7 @@ h3 {
   margin: 0;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 h1 {
@@ -174,7 +186,7 @@ main.dragging {
 .button.primary {
   background: var(--ink);
   border-color: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
 }
 
 .button.danger {
@@ -185,10 +197,22 @@ main.dragging {
   border-color: var(--bad);
 }
 
+.button:active,
+.filters button:active {
+  background: var(--wash);
+}
+
+.button.primary:active {
+  background: var(--ink);
+  opacity: 0.85;
+}
+
 .button:disabled,
 .button.busy {
   cursor: progress;
-  opacity: 0.6;
+  background: var(--wash);
+  border-color: var(--line);
+  color: var(--quiet);
 }
 
 /* Hidden from sight, still reachable by keyboard. */
@@ -267,7 +291,7 @@ main > div > table {
 }
 
 tbody tr:hover {
-  background: #fafafb;
+  background: var(--hover);
 }
 
 td.name {
@@ -288,22 +312,11 @@ td.name a:hover {
   text-decoration: underline;
 }
 
-/* A dot and a word, not a coloured pill. */
+/* A coloured word is enough. */
 .tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
   font-size: 0.8rem;
   white-space: nowrap;
   color: var(--quiet);
-}
-
-.tag::before {
-  content: "";
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 .tag-done {
@@ -321,11 +334,15 @@ td.name a:hover {
 }
 
 .drop-area {
-  padding: 6rem 1.5rem;
+  padding: 3rem 1.5rem 4rem;
   text-align: center;
   background: var(--surface);
   border: 1px dashed var(--edge);
   border-radius: 12px;
+}
+
+.drop-area img {
+  max-width: 100%;
 }
 
 .drop-area p,
@@ -437,8 +454,8 @@ td.name a:hover {
 .picture img {
   max-width: 100%;
   max-height: 100%;
-  background: #fff;
-  box-shadow: 0 8px 30px rgb(27 42 86 / 0.12);
+  background: var(--paper);
+  box-shadow: 0 8px 30px var(--shadow);
 }
 
 .picture img.actual {
@@ -515,7 +532,7 @@ td.name a:hover {
   margin-bottom: 0.75rem;
   padding: 1rem 1.25rem;
   border: 1px solid var(--line);
-  border-left: 2px solid #e3b4b1;
+  border-left: 2px solid var(--margin-rule);
   border-radius: 4px;
 }
 
@@ -523,7 +540,7 @@ td.name a:hover {
   margin: 0.35rem 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: "Sitka Text", "Sitka", Charter, Georgia, serif;
+  font-family: var(--reading);
   font-variant-numeric: lining-nums; /* Amounts must be easy to scan. */
   line-height: 1.7;
 }
@@ -745,10 +762,10 @@ button.link:hover {
   color: var(--ink);
 }
 
-/* Edit shows on the row being pointed at or reached by keyboard. Touch screens always show it. */
+/* Edit stays faint until its row is pointed at or reached by keyboard. */
 @media (hover: hover) {
   button.reveal {
-    opacity: 0;
+    opacity: 0.45;
   }
 
   .field:hover button.reveal,

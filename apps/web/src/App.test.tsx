@@ -161,7 +161,7 @@ test("shows the original PDF beside its text, and goes back", async () => {
   await open("invoice.pdf");
 
   const frame = await screen.findByTitle("Original document");
-  expect(frame.getAttribute("src")).toBe(`/api/documents/${PDF.id}/file#navpanes=0&view=FitH`);
+  expect(frame.getAttribute("src")).toBe(`/api/documents/${PDF.id}/file#toolbar=0&navpanes=0&view=FitH`);
 
   fireEvent.click(screen.getByRole("link", { name: "All documents" }));
   expect(await screen.findByRole("table")).toBeDefined();

@@ -25,7 +25,7 @@ const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Fi
 
 export function App() {
   const openId = useOpenId();
-  const { documents, problem, load } = useDocuments(openId === null);
+  const { documents, problem, load, checked } = useDocuments(openId);
   const [uploadProblem, setUploadProblem] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -113,7 +113,7 @@ export function App() {
         ) : (
           <p className="hint">
             {/* With a stale list, a missing document may only be a new one. */}
-            {problem ? "" : documents ? "This document no longer exists. " : "Loading… "}
+            {problem ? "" : documents && checked ? "This document no longer exists. " : "Loading… "}
             <a href="#/">All documents</a>
           </p>
         )}

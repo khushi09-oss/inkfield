@@ -12,9 +12,8 @@ export function Summary({ fields }: { fields: Fields }) {
   const from = textOf((seller?.value as Record<string, FieldEntry> | null | undefined)?.name);
   const amount = textOf(total);
   const entries = Object.values(fields.fields);
-  const toCheck = entries.filter(
-    (e) => e.status === "unreadable" || (e.status === "found" && e.method === "gemini"),
-  ).length;
+  const filledByAi = entries.filter((e) => e.status === "found" && e.method === "gemini").length;
+  const toCheck = filledByAi + entries.filter((e) => e.status === "unreadable").length;
 
   return (
     <div className="summary">
@@ -28,7 +27,9 @@ export function Summary({ fields }: { fields: Fields }) {
       {toCheck > 0 && (
         <p className="legend">
           <span className="check">{`${toCheck} to check`}</span>
-          <span className="muted">A dotted underline means AI filled it in.</span>
+          {filledByAi > 0 && (
+            <span className="muted">A dotted underline means AI filled it in.</span>
+          )}
         </p>
       )}
     </div>

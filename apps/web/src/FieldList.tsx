@@ -14,7 +14,7 @@ const SECTIONS = [
   { name: "amounts", types: ["decimal"] },
 ];
 
-function show(entry: FieldEntry, required: boolean, suggestion?: string) {
+function show(entry: FieldEntry, required: boolean) {
   if (entry.status === "not_found") {
     if (entry.method === "person") return <Ink entry={entry}>Not on the document</Ink>;
     if (required) return <span className="check">Required, but not found</span>;
@@ -26,13 +26,6 @@ function show(entry: FieldEntry, required: boolean, suggestion?: string) {
     <>
       {entry.status === "found" ? <Ink entry={entry}>{value}</Ink> : value}
       {entry.source && <span className="page muted"> page {entry.source.page}</span>}
-      {suggestion && (
-        <span className="suggestion muted">
-          {entry.raw_text
-            ? `AI suggests ${suggestion}`
-            : `AI suggests ${suggestion}, but the document does not say it`}
-        </span>
-      )}
     </>
   );
 }
@@ -63,8 +56,7 @@ export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
   function row({ key, type }: { key: string; type: string }) {
     const entry = fields.fields[key]!;
     const className = key === "total" ? "field field-total" : "field";
-    const suggestion = fields.suggestions?.[key];
-    const shownValue = show(entry, required.has(key), suggestion);
+    const shownValue = show(entry, required.has(key));
     return EDITABLE.includes(type) ? (
       <FieldRow
         key={key}
@@ -72,7 +64,7 @@ export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
         label={labelOf(key)}
         type={type}
         entry={entry}
-        suggestion={suggestion}
+        suggestion={fields.suggestions?.[key]}
         onSave={(value) => onSave(key, value)}
         onUndo={() => onUndo(key)}
       >

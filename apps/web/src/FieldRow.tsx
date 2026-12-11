@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { FieldEntry } from "./api/documents";
 
 type Props = {
+  className: string;
   label: string;
   type: string;
   entry: FieldEntry;
@@ -12,7 +13,7 @@ type Props = {
 };
 
 /** One single-value field that a person can correct. */
-export function FieldRow({ label, type, entry, onSave, onUndo, children }: Props) {
+export function FieldRow({ className, label, type, entry, onSave, onUndo, children }: Props) {
   const [draft, setDraft] = useState<string | null>(null); // null: not being edited.
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,7 @@ export function FieldRow({ label, type, entry, onSave, onUndo, children }: Props
   }
 
   return (
-    <div className="field">
+    <div className={className}>
       <dt>{label}</dt>
       <dd>
         {draft === null ? (
@@ -49,7 +50,7 @@ export function FieldRow({ label, type, entry, onSave, onUndo, children }: Props
             {children}
             <button
               type="button"
-              className="link"
+              className="link reveal"
               aria-label={`Edit ${label}`}
               onClick={() => setDraft(entry.status === "found" ? String(entry.value) : "")}
             >

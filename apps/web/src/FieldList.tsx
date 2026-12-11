@@ -1,64 +1,33 @@
 import type { FieldEntry, Fields } from "./api/documents";
 import { labelOf } from "./describe";
 import { FieldRow } from "./FieldRow";
-
-/** A found value, whether plain text, a group of values (a seller) or a list (line items). */
-function Value({ entry }: { entry: FieldEntry }) {
-  const value = entry.value;
-  if (Array.isArray(value)) {
-    return (
-      <ol className="items">
-        {(value as FieldEntry[]).map((item, index) => (
-          <li key={index}>
-            <Value entry={item} />
-          </li>
-        ))}
-      </ol>
-    );
-  }
-  if (typeof value === "object" && value !== null) {
-    const parts = Object.entries(value as Record<string, FieldEntry>).filter(
-      ([, part]) => part.status !== "not_found",
-    );
-    return (
-      <ul className="items">
-        {parts.map(([key, part]) => (
-          <li key={key}>
-            <span className="muted">{labelOf(key)}: </span>
-            <Value entry={part} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return <bdi>{String(value)}</bdi>;
-}
+import { Summary } from "./Summary";
+import { Ink, Value } from "./Values";
 
 const EDITABLE = ["string", "date", "decimal"]; // The server allows the same ones.
 
+/** Fields are grouped by kind, not by name, so any document type lays out sensibly. */
+const SECTIONS = [
+  { name: "details", types: ["string", "date", "boolean", "integer", "enum"] },
+  { name: "parties", types: ["object"] },
+  { name: "lists", types: ["array"] },
+  { name: "amounts", types: ["decimal"] },
+];
+
 function show(entry: FieldEntry) {
-  const corrected = entry.method === "person" && <span className="muted"> · corrected by you</span>;
   if (entry.status === "not_found") {
-    return (
-      <>
-        <span className="muted">{corrected ? "Not on the document" : "Not found"}</span>
-        {corrected}
-      </>
-    );
-  }
-  if (entry.status === "unreadable") {
-    return (
-      <>
-        <span className="check">Check this</span> <bdi>{entry.raw_text}</bdi>
-      </>
+    return entry.method === "person" ? (
+      <Ink entry={entry}>Not on the document</Ink>
+    ) : (
+      <span className="muted">Not found</span>
     );
   }
   return (
     <>
-      <Value entry={entry} />
-      {entry.source && <span className="muted"> · page {entry.source.page}</span>}
-      {entry.method === "gemini" && <span className="check"> · found by Gemini, check it</span>}
-      {corrected}
+      <Ink entry={entry}>
+        <Value entry={entry} />
+      </Ink>
+      {entry.source && <span className="page muted"> page {entry.source.page}</span>}
     </>
   );
 }
@@ -71,21 +40,48 @@ type Props = {
   onUndo: (key: string) => Promise<void>;
 };
 
-/** What was found, field by field. Anything unsure is marked for a person to check. */
+/** What was found, most important first. Anything unsure is marked for a person to check. */
 export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
-  const keys = fields.definition.fields.map((field) => field.key);
-  const found = keys.filter((key) => fields.fields[key]?.status === "found").length;
+  const all = fields.definition.fields.filter(({ key }) => fields.fields[key]);
+  const found = all.filter(({ key }) => fields.fields[key]!.status === "found").length;
+  // A person saying "not on the document" is an answer, so it is not folded away.
+  const missing = all.filter(({ key }) => {
+    const entry = fields.fields[key]!;
+    return entry.status === "not_found" && entry.method !== "person";
+  });
+  const shown = all.filter((field) => !missing.includes(field));
   const { available, ran } = fields.ai;
+
+  function row({ key, type }: { key: string; type: string }) {
+    const entry = fields.fields[key]!;
+    const className = key === "total" ? "field field-total" : "field";
+    return EDITABLE.includes(type) ? (
+      <FieldRow
+        key={key}
+        className={className}
+        label={labelOf(key)}
+        type={type}
+        entry={entry}
+        onSave={(value) => onSave(key, value)}
+        onUndo={() => onUndo(key)}
+      >
+        {show(entry)}
+      </FieldRow>
+    ) : (
+      <div key={key} className={className}>
+        <dt>{labelOf(key)}</dt>
+        <dd>{show(entry)}</dd>
+      </div>
+    );
+  }
+
   return (
     <>
-      <p className="hint">
-        {ran ? "Rules and Gemini" : "Simple rules"} found {found} of {keys.length} fields. The rest
-        were not found{ran ? "." : ", or are not read by rules yet."}
-      </p>
+      <Summary fields={fields} />
       {!ran && available && (
         <p>
           <button type="button" className="button" onClick={onAsk} disabled={asking}>
-            {asking ? "Asking Gemini…" : "Ask Gemini for the missing fields"}
+            {asking ? "Filling in…" : "Fill missing fields with AI"}
           </button>
           <span className="hint">
             {" "}
@@ -93,32 +89,26 @@ export function FieldList({ fields, asking, onAsk, onSave, onUndo }: Props) {
           </span>
         </p>
       )}
-      {!available && !ran && (
-        <p className="hint">Gemini is switched off, so only simple rules ran.</p>
+      {!available && !ran && <p className="hint">AI is switched off, so only simple rules ran.</p>}
+      {SECTIONS.map(({ name, types }) => {
+        const rows = shown.filter((field) => types.includes(field.type));
+        return rows.length > 0 ? (
+          <dl key={name} className={`fields fields-${name}`}>
+            {rows.map(row)}
+          </dl>
+        ) : null;
+      })}
+      {missing.length > 0 && (
+        <details className="missing">
+          <summary>
+            {missing.length} {missing.length === 1 ? "field" : "fields"} not found
+          </summary>
+          <dl className="fields">{missing.map(row)}</dl>
+        </details>
       )}
-      <dl className="fields">
-        {fields.definition.fields.map(({ key, type }) => {
-          const entry = fields.fields[key];
-          if (!entry) return null;
-          return EDITABLE.includes(type) ? (
-            <FieldRow
-              key={key}
-              label={labelOf(key)}
-              type={type}
-              entry={entry}
-              onSave={(value) => onSave(key, value)}
-              onUndo={() => onUndo(key)}
-            >
-              {show(entry)}
-            </FieldRow>
-          ) : (
-            <div key={key} className="field">
-              <dt>{labelOf(key)}</dt>
-              <dd>{show(entry)}</dd>
-            </div>
-          );
-        })}
-      </dl>
+      <p className="hint">
+        Found {found} of {all.length} fields.
+      </p>
     </>
   );
 }

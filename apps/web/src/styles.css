@@ -525,8 +525,63 @@ dd {
   }
 }
 
+/* The answer first. */
+.summary {
+  margin: 0 0 1rem;
+}
+
+.summary p {
+  margin: 0;
+}
+
+.summary-total {
+  font-family: "Sitka Display", "Sitka", Charter, Georgia, serif;
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.3;
+}
+
+.summary .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* The ink says who wrote it: black was read, amber needs checking, blue is yours. */
+.ink-gemini {
+  text-decoration: underline 2px #e8a317;
+  text-underline-offset: 4px;
+}
+
+.ink-person {
+  color: #1d4ed8;
+}
+
+.ink-block {
+  text-decoration: none;
+}
+
+.ink-block.ink-gemini {
+  padding-left: 0.6rem;
+  border-left: 3px solid #e8a317;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .fields {
   grid-template-columns: minmax(0, 1fr);
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .field {
@@ -546,9 +601,60 @@ dd {
   color: var(--wait);
 }
 
-.items {
-  margin: 0;
-  padding-left: 1.1rem;
+.page {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.fields-parties {
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.fields-parties .field,
+.fields-lists .field {
+  display: block;
+}
+
+.fields-parties dt,
+.fields-lists dt {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.items-table th,
+.items-table td {
+  padding: 0.3rem 0.5rem 0.3rem 0;
+}
+
+.field-total {
+  padding-top: 0.35rem;
+  border-top: 2px solid var(--text);
+  font-weight: 700;
+}
+
+.missing {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.missing summary {
+  cursor: pointer;
+  color: var(--quiet);
+}
+
+.missing .fields {
+  border: 0;
+  padding-bottom: 0;
 }
 
 button.link {
@@ -561,6 +667,18 @@ button.link {
   font-size: 0.85em;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Edit shows on the row being pointed at or reached by keyboard. Touch screens always show it. */
+@media (hover: hover) {
+  button.reveal {
+    opacity: 0;
+  }
+
+  .field:hover button.reveal,
+  button.reveal:focus-visible {
+    opacity: 1;
+  }
 }
 
 .edit {

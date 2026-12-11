@@ -98,7 +98,7 @@ def ask_ai(document_id: uuid.UUID, request: Request) -> Fields:
     run_id = readings.current_run(engine, document_id)  # Before the text, so a re-read shows.
     pages = _pages(request, document_id)
     if finder is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Gemini is not switched on.")
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "AI is not switched on.")
     keys = keys_to_ask(extract_invoice(pages))
     try:
         answer = finder.find(build_prompt(INVOICE_DEFINITION, pages, keys))
@@ -109,7 +109,7 @@ def ask_ai(document_id: uuid.UUID, request: Request) -> Fields:
     if not readings.save_ai_fields(engine, document_id, run_id, accepted, model):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "The document was read again while Gemini was working. Ask again.",
+            "The document was read again while AI was working. Ask again.",
         )
     return _answer(request, document_id, pages, accepted)
 

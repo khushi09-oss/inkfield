@@ -17,7 +17,7 @@ from inkfield.domain.corrections import (
 )
 from inkfield.domain.extract_rules import extract_invoice
 from inkfield.domain.invoice import INVOICE_DEFINITION
-from inkfield.domain.invoice_fields import current_fields, found_fields
+from inkfield.domain.invoice_fields import ai_suggestions, current_fields, found_fields
 from inkfield.domain.reading import DONE, Page, ReadLimits, describe
 from inkfield.domain.result import check_result
 from inkfield.infrastructure import ai_fields, corrections, readings
@@ -40,6 +40,7 @@ class Fields(BaseModel):
     definition: dict[str, Any]
     fields: dict[str, Any]
     review: list[Problem]
+    suggestions: dict[str, str]  # What AI thinks a field says, where a person must decide.
     ai: Ai
 
 
@@ -68,7 +69,13 @@ def _answer(
         raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, "The fields could not be read.")
     review = [Problem(location=i.location, code=i.code, message=i.message) for i in issues]
     ai = Ai(available=request.app.state.field_finder is not None, ran=saved is not None)
-    return Fields(definition=INVOICE_DEFINITION, fields=result, review=review, ai=ai)
+    return Fields(
+        definition=INVOICE_DEFINITION,
+        fields=result,
+        review=review,
+        suggestions=ai_suggestions(saved, result),
+        ai=ai,
+    )
 
 
 @router.get(FIELDS_PATH, responses={404: {}, 409: {}})

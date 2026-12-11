@@ -43,6 +43,8 @@ export type Fields = {
   definition: { fields: { key: string; type: string }[] };
   fields: Record<string, FieldEntry>;
   review: { location: string; code: string; message: string }[];
+  /** What AI thinks an unreadable field says. A person decides. */
+  suggestions?: Record<string, string>;
   /** Gemini can be asked only when it is switched on; `ran` once it has been asked. */
   ai: { available: boolean; ran: boolean };
 };

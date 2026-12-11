@@ -113,6 +113,22 @@ Total 212.50""",
             "total": "212.50",
         },
     ),
+    (
+        # Lines that only look like the labels, and two kinds of total.
+        """Invoice 1 of 2
+Date of birth: 1990-05-04
+Date due: 2026-02-01
+Total 3 items
+Total: 100.00
+Grand Total: 118.00""",
+        {"due_date": "2026-02-01", "total": "118.00"},
+    ),
+    (
+        """Invoice No: IN-7
+Date: 2026-08-01
+Grand Total: Rs. 1,18,000.00""",
+        {"invoice_number": "IN-7", "invoice_date": "2026-08-01", "total": "118000.00"},
+    ),
 ]
 
 
@@ -146,6 +162,6 @@ def test_the_rules_do_not_get_worse() -> None:
         f"{'ALL':26} right {overall['right']}  missed {overall['missed']}  wrong {overall['wrong']}"
     )
 
-    # Measured today: 26 of 36. Raise this when the rules improve.
-    assert overall["right"] >= 26
+    # Measured today: 31 of 41. Raise this when the rules improve.
+    assert overall["right"] >= 31
     assert overall["wrong"] == 0  # Saying nothing is acceptable; a bad value is not.

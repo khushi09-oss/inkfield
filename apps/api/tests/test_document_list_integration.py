@@ -9,7 +9,7 @@ import files
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from test_fields_integration import FakeFinder, ai, read_invoice  # noqa: F401
-from test_reading_integration import JSON, client, storage, upload  # noqa: F401
+from test_reading_integration import JSON, client, storage, upload, work  # noqa: F401
 
 
 def summary(client: TestClient, document: str) -> Any:
@@ -47,7 +47,9 @@ def test_what_gemini_found_shows_and_needs_checking(
     ai: Callable[..., TestClient], engine: Engine, database_url: str, storage: Path
 ) -> None:
     test_client = ai(FakeFinder({"seller": {"name": "Seller Ltd"}, "due_date": "2026-04-30"}))
-    document = read_invoice(test_client, engine, database_url, storage)
+    # AI only counts when the document says it, so both values are in the text.
+    document = upload(test_client, files.text_pdf("Seller Ltd", "Pay by 2026-04-30"))
+    work(engine, database_url, storage)
     test_client.post(f"/documents/{document}/fields/ai", headers=JSON)
 
     shown = summary(test_client, document)

@@ -708,3 +708,31 @@ test("says when a required field is missing, without folding it away", async () 
   const warning = await screen.findByText("Required, but not found");
   expect(warning.closest("details")).toBeNull();
 });
+
+test("fetches the list again before saying a document no longer exists", async () => {
+  const added = { ...PDF, id: "33333333-3333-3333-3333-333333333333", filename: "new.pdf" };
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[readingOf(added.id)] = reading("done");
+  routes[fieldsOf(added.id)] = json(FIELDS);
+  render(<App />);
+  await open("invoice.pdf");
+  await screen.findByText("INV-9");
+
+  // Uploaded elsewhere after this page loaded its list, then opened by its address.
+  routes["GET /api/documents"] = json([added, PDF, PHOTO]);
+  act(() => {
+    window.location.hash = `/documents/${added.id}`;
+  });
+
+  expect(screen.queryByText(/no longer exists/)).toBeNull();
+  expect(await screen.findByRole("heading", { name: "new.pdf" })).toBeDefined();
+});
+
+test("explains the dotted underline only when AI filled something in", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+  await open("invoice.pdf");
+
+  expect(await screen.findByText("1 to check")).toBeDefined();
+  expect(screen.queryByText(/dotted underline/)).toBeNull();
+});

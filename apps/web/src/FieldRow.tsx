@@ -72,6 +72,13 @@ export function FieldRow(props: Props) {
                 Undo
               </button>
             )}
+            {suggestion && (
+              <span className="suggestion muted">
+                {entry.raw_text
+                  ? `AI suggests ${suggestion}`
+                  : `AI suggests ${suggestion}, but the document does not say it`}
+              </span>
+            )}
           </>
         ) : (
           <form className="edit" onSubmit={save}>

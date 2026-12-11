@@ -66,7 +66,7 @@ export function FieldList({ fields, asking, onAsk }: Props) {
       </p>
       {!ran && available && (
         <p>
-          <button type="button" onClick={onAsk} disabled={asking}>
+          <button type="button" className="button" onClick={onAsk} disabled={asking}>
             {asking ? "Asking Gemini…" : "Ask Gemini for the missing fields"}
           </button>
           <span className="hint">

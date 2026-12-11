@@ -4,6 +4,7 @@ import json
 import threading
 import time
 from collections.abc import Callable, Iterator
+from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
@@ -135,3 +136,12 @@ def test_a_slow_server_gives_up(server: Callable[[Reply], str]) -> None:
 def test_nothing_is_listening() -> None:
     with pytest.raises(FinderError):
         Gemini("k", "m", 1, "http://127.0.0.1:9").find("q")
+
+
+def test_amounts_keep_the_digits_gemini_sent(server: Callable[[Reply], str]) -> None:
+    url = server(answer_with('{"total": 168.00, "big": 12345678901234567.89}'))
+
+    result = Gemini("k", "m", 5, url).find("q")
+
+    assert result == {"total": Decimal("168.00"), "big": Decimal("12345678901234567.89")}
+    assert str(result["total"]) == "168.00"

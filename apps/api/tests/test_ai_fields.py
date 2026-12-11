@@ -1,6 +1,9 @@
 """What is asked of the language model, and what is accepted from it."""
 
+from decimal import Decimal
 from typing import Any
+
+import pytest
 
 from inkfield.domain.ai_fields import accept, build_prompt, keys_to_ask
 from inkfield.domain.extract_rules import extract_invoice
@@ -125,3 +128,20 @@ def test_a_party_with_only_a_name_is_accepted() -> None:
 
     assert accepted["seller"]["value"]["name"]["value"] == "Seller Ltd"
     assert accepted["seller"]["value"]["address"] == {"status": "not_found", "value": None}
+
+
+def test_an_exact_amount_is_stored_as_written() -> None:
+    accepted = accept(INVOICE_DEFINITION, {"total": Decimal("168.00")}, ["total"])
+
+    assert accepted["total"]["value"] == "168.00"
+
+
+@pytest.mark.parametrize("amount", ["1E+999999999", "1E-999999999", "Infinity", "NaN"])
+def test_an_amount_too_long_to_write_out_is_dropped(amount: str) -> None:
+    assert accept(INVOICE_DEFINITION, {"total": Decimal(amount)}, ["total"]) == {}
+
+
+def test_the_prompt_forbids_filling_one_field_from_another() -> None:
+    prompt = build_prompt(INVOICE_DEFINITION, [page("Total: 5.00")], ["balance_due"])
+
+    assert "A total is not a balance due" in prompt

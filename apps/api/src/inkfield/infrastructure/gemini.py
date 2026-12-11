@@ -8,6 +8,7 @@ import json
 import logging
 import urllib.error
 import urllib.request
+from decimal import Decimal
 from typing import Any
 
 from inkfield.domain.ai_fields import FinderError
@@ -55,7 +56,7 @@ class Gemini:
                 raise ValueError
             parts = json.loads(raw)["candidates"][0]["content"]["parts"]
             text = "".join(p["text"] for p in parts if "text" in p and not p.get("thought"))
-            return json.loads(text)
+            return json.loads(text, parse_float=Decimal)  # 168.00 stays 168.00.
         except (ValueError, KeyError, IndexError, TypeError):
             logger.warning("gemini sent an answer that could not be understood")
             raise FinderError("Gemini's answer could not be understood.") from None

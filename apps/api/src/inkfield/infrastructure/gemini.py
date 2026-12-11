@@ -47,10 +47,10 @@ class Gemini:
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as error:
             logger.warning("gemini answered with status %s", error.code)
-            raise FinderError(f"Gemini answered with an error (status {error.code}).") from None
+            raise FinderError(f"The AI service answered with error {error.code}.") from None
         except (urllib.error.URLError, OSError):  # Includes timeouts.
             logger.warning("gemini could not be reached")
-            raise FinderError("Gemini could not be reached.") from None
+            raise FinderError("The AI service could not be reached.") from None
         try:
             if len(raw) > MAX_RESPONSE_BYTES:
                 raise ValueError
@@ -59,4 +59,4 @@ class Gemini:
             return json.loads(text, parse_float=Decimal)  # 168.00 stays 168.00.
         except (ValueError, KeyError, IndexError, TypeError):
             logger.warning("gemini sent an answer that could not be understood")
-            raise FinderError("Gemini's answer could not be understood.") from None
+            raise FinderError("The AI's answer could not be understood.") from None

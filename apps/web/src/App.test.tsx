@@ -161,7 +161,9 @@ test("shows the original PDF beside its text, and goes back", async () => {
   await open("invoice.pdf");
 
   const frame = await screen.findByTitle("Original document");
-  expect(frame.getAttribute("src")).toBe(`/api/documents/${PDF.id}/file#navpanes=0&view=FitH`);
+  expect(frame.getAttribute("src")).toBe(
+    `/api/documents/${PDF.id}/file#toolbar=0&navpanes=0&view=FitH`,
+  );
 
   fireEvent.click(screen.getByRole("link", { name: "All documents" }));
   expect(await screen.findByRole("table")).toBeDefined();
@@ -403,7 +405,7 @@ test("shows the fields found, and marks what needs checking", async () => {
   expect(screen.getByText("Check this")).toBeDefined();
   expect(screen.getByText("03/04/2026")).toBeDefined();
   expect(screen.getByText("Not found")).toBeDefined();
-  expect(screen.getByText(/Simple rules found 1 of 3 fields/)).toBeDefined();
+  expect(screen.getByText(/Found 1 of 3 fields/)).toBeDefined();
 });
 
 test("does not ask for fields until the document is read", async () => {
@@ -427,14 +429,14 @@ test("says when the fields cannot be loaded", async () => {
   expect(await screen.findByText("The fields could not be read.")).toBeDefined();
 });
 
-test("says Gemini is switched off, and offers no button", async () => {
+test("says AI is switched off, and offers no button", async () => {
   routes[readingOf(PDF.id)] = reading("done");
   render(<App />);
 
   await open("invoice.pdf");
 
-  expect(await screen.findByText(/Gemini is switched off/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Ask Gemini/ })).toBeNull();
+  expect(await screen.findByText(/AI is switched off/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Fill missing fields/ })).toBeNull();
 });
 
 test("asks Gemini only when the button is pressed, and marks what it found", async () => {
@@ -447,16 +449,16 @@ test("asks Gemini only when the button is pressed, and marks what it found", asy
   render(<App />);
   await open("invoice.pdf");
 
-  const button = await screen.findByRole("button", { name: "Ask Gemini for the missing fields" });
+  const button = await screen.findByRole("button", { name: "Fill missing fields with AI" });
   expect(screen.getByText(/Sends this document.s text to Google/)).toBeDefined();
   expect(called(askOf(PDF.id))).toHaveLength(0);
 
   fireEvent.click(button);
 
   expect(await screen.findByText("Seller Ltd")).toBeDefined();
-  expect(screen.getAllByText(/found by Gemini/i).length).toBeGreaterThan(0);
-  expect(screen.getByText(/Rules and Gemini found 2 of 3 fields/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: /Ask Gemini/ })).toBeNull();
+  expect(screen.getAllByText(/filled by AI/i).length).toBeGreaterThan(0);
+  expect(screen.getByText(/Found 2 of 3 fields/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: /Fill missing fields/ })).toBeNull();
   const post = called(askOf(PDF.id))[0]?.init;
   expect(post?.headers).toEqual({ "Content-Type": "application/json" });
 });
@@ -468,10 +470,10 @@ test("shows why Gemini could not help and lets the person try again", async () =
   render(<App />);
   await open("invoice.pdf");
 
-  fireEvent.click(await screen.findByRole("button", { name: "Ask Gemini for the missing fields" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Fill missing fields with AI" }));
 
   expect(await screen.findByText("Gemini could not be reached.")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Ask Gemini for the missing fields" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Fill missing fields with AI" })).toBeDefined();
   expect(screen.getByText("INV-9")).toBeDefined(); // The rules' fields stay.
 });
 
@@ -536,4 +538,64 @@ test("undoes a correction", async () => {
 
   expect(await screen.findByText("Not found")).toBeDefined();
   expect(screen.queryByText(/corrected by you/)).toBeNull();
+});
+
+const from = (value: unknown, method = "rules") => ({ status: "found", value, method });
+const INVOICE = {
+  definition: {
+    fields: [
+      { key: "seller", type: "object" },
+      { key: "currency", type: "string" },
+      { key: "due_date", type: "date" },
+      { key: "line_items", type: "array" },
+      { key: "total", type: "decimal" },
+      { key: "discount", type: "decimal" },
+    ],
+  },
+  fields: {
+    seller: from({ name: from("Bluefern Ltd", "gemini") }, "gemini"),
+    currency: from("EUR"),
+    due_date: from("2026-12-31", "gemini"),
+    line_items: from(
+      [from({ line_total: from("120.00"), description: from("A4 paper box") }, "gemini")],
+      "gemini",
+    ),
+    total: from("168.00"),
+    discount: NOT_FOUND,
+  },
+  review: [],
+  ai: { available: true, ran: true },
+};
+
+async function openInvoice() {
+  routes[readingOf(PDF.id)] = reading("done");
+  routes[fieldsOf(PDF.id)] = json(INVOICE);
+  render(<App />);
+  await open("invoice.pdf");
+}
+
+test("puts the total, due date and what to check first", async () => {
+  await openInvoice();
+
+  expect(await screen.findByText("Total EUR 168.00")).toBeDefined();
+  expect(screen.getByText("Due 2026-12-31")).toBeDefined();
+  expect(screen.getByText("3 to check")).toBeDefined(); // Seller, due date and line items.
+});
+
+test("shows line items as a table, description first", async () => {
+  await openInvoice();
+
+  const cell = await screen.findByRole("cell", { name: "A4 paper box" });
+  const headers = [...cell.closest("table")!.querySelectorAll("th")];
+  expect(headers.map((header) => header.textContent)).toEqual(["Description", "Line total"]);
+});
+
+test("folds away what was not found, where it can still be added", async () => {
+  await openInvoice();
+
+  const summary = await screen.findByText("1 field not found");
+  const fold = summary.closest("details");
+  expect(fold?.open).toBe(false);
+  expect(fold?.textContent).toContain("Discount");
+  expect(fold?.querySelector('[aria-label="Edit Discount"]')).not.toBeNull();
 });

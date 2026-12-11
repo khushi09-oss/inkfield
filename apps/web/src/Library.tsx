@@ -33,6 +33,8 @@ export function Library({ documents, upload }: Props) {
 
       {documents?.length === 0 && (
         <div className="drop-area">
+          {/* Decorative, so screen readers skip it. Drawn with Hairline. */}
+          <img src="/empty-tray.svg" alt="" width="220" height="200" />
           <h2>No documents yet</h2>
           <p>Drop a file here, or use Upload. PDF, JPEG or PNG, one at a time.</p>
         </div>

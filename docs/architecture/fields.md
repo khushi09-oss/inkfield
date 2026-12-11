@@ -32,6 +32,21 @@ Errors: 404 unknown or not correctable field, 409 not read yet, 422 value does n
 
 A correction wins over the rules and Gemini, shows `method: "person"`, and is kept when the document is read again; deleting the document deletes it. It is stored in `document_correction`, with what was shown before the first correction, so later we can measure what people change.
 
+## Downloading
+
+The page's **Download JSON** button builds the file in the browser from the fields it already has (`exportFields.ts`):
+
+```json
+{
+  "document": "invoice.pdf",
+  "fields": { "total": "168.00", "due_date": null },
+  "needs_check": ["seller"],
+  "corrected": ["total"]
+}
+```
+
+Values are plain; anything missing or unreadable is `null`. Amounts stay as text so no digits are lost. `needs_check` lists fields filled by Gemini or unreadable; `corrected` lists fields a person set.
+
 ## Accuracy
 
 On six made-up invoices (`tests/test_accuracy.py`) the rules get 26 of 36 fields right, miss 10 and give no wrong value. The misses are values on the line below their label, a second field on the same line, and unfamiliar labels. This shows where the rules fail, not how they would do on real documents. Gemini has not been measured.

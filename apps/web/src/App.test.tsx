@@ -736,3 +736,65 @@ test("explains the dotted underline only when AI filled something in", async () 
   expect(await screen.findByText("1 to check")).toBeDefined();
   expect(screen.queryByText(/dotted underline/)).toBeNull();
 });
+
+test("says in one line what needs a person", async () => {
+  routes["GET /api/documents"] = json([{ ...PDF, summary: SUMMARY }, PHOTO]);
+  render(<App />);
+  await listed();
+
+  expect(screen.getByText("1 invoice needs checking · 1 not read")).toBeDefined();
+});
+
+test("says when everything is read and nothing needs checking", async () => {
+  routes["GET /api/documents"] = json([{ ...PDF, summary: { ...SUMMARY, to_check: 0 } }]);
+  render(<App />);
+  await listed();
+
+  expect(screen.getByText("Everything is read and nothing needs checking.")).toBeDefined();
+});
+
+test("shows reading progress, and stops at Reading when a reading fails", async () => {
+  routes[readingOf(PDF.id)] = reading("failed", { reason: "timed_out" });
+  render(<App />);
+  await open("invoice.pdf");
+  await screen.findByText(/took too long/);
+
+  const steps = screen
+    .getAllByRole("listitem")
+    .filter((item) => item.className.startsWith("step-"));
+  expect(steps.map((item) => item.className)).toEqual([
+    "step-done",
+    "step-stop",
+    "step-todo",
+    "step-todo",
+  ]);
+});
+
+test("marks every step done once the fields are found", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+  await open("invoice.pdf");
+  await screen.findByText("INV-9"); // A found field, so the fields have loaded.
+
+  const steps = screen
+    .getAllByRole("listitem")
+    .filter((item) => item.className.startsWith("step-"));
+  expect(steps.map((item) => item.className)).toEqual(Array(4).fill("step-done"));
+});
+
+test("lets a phone switch between the details and the original", async () => {
+  routes[readingOf(PDF.id)] = reading("done");
+  render(<App />);
+  await open("invoice.pdf");
+  await screen.findByText("Fields");
+
+  const details = screen.getByRole("button", { name: "Details" });
+  const original = screen.getByRole("button", { name: "Original" });
+  expect(details.getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(original);
+
+  expect(original.getAttribute("aria-pressed")).toBe("true");
+  expect(details.getAttribute("aria-pressed")).toBe("false");
+  expect(document.querySelector(".review")?.getAttribute("data-view")).toBe("original");
+});

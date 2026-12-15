@@ -25,6 +25,25 @@ function Status({ document }: { document: ListedDocument }) {
   return <StatusTag status={document.reading_status} />;
 }
 
+/** One plain line on what needs a person, counted from the list itself. */
+function Attention({ documents }: { documents: ListedDocument[] }) {
+  const toCheck = documents.filter((d) => d.summary && d.summary.to_check > 0).length;
+  const reading = documents.filter((d) => inProgress(d.reading_status)).length;
+  const unread = documents.filter(
+    (d) => d.reading_status !== "done" && !inProgress(d.reading_status),
+  ).length;
+  const parts = [
+    toCheck > 0 && `${toCheck} ${toCheck === 1 ? "invoice needs" : "invoices need"} checking`,
+    reading > 0 && `${reading} being read`,
+    unread > 0 && `${unread} not read`,
+  ].filter(Boolean);
+  return (
+    <p className="attention">
+      {parts.length > 0 ? parts.join(" · ") : "Everything is read and nothing needs checking."}
+    </p>
+  );
+}
+
 type Props = { documents: ListedDocument[] | null; upload: ReactNode };
 
 export function Library({ documents, upload }: Props) {
@@ -47,12 +66,24 @@ export function Library({ documents, upload }: Props) {
         {upload}
       </header>
 
-      {documents === null && <p className="hint">Loading documents…</p>}
+      {documents === null && (
+        <div role="status" aria-busy="true">
+          <span className="sr-only">Loading documents…</span>
+          <div className="skeleton" aria-hidden="true">
+            {[0, 1, 2, 3].map((row) => (
+              <span key={row} />
+            ))}
+          </div>
+        </div>
+      )}
 
       {documents?.length === 0 && (
         <div className="drop-area">
-          {/* Decorative, so screen readers skip it. Drawn with Hairline. */}
-          <img src="/empty-tray.svg" alt="" width="220" height="200" />
+          {/* Decorative, so screen readers skip it. Drawn with Hairline. The sheet drops into the tray while a file is dragged over the page. */}
+          <div className="tray" aria-hidden="true">
+            <img className="tray-file" src="/empty-file.svg" alt="" />
+            <img src="/empty-tray.svg" alt="" />
+          </div>
           <h2>No documents yet</h2>
           <p>Drop a file here, or use Upload. PDF, JPEG or PNG, one at a time.</p>
         </div>
@@ -60,6 +91,7 @@ export function Library({ documents, upload }: Props) {
 
       {documents && documents.length > 0 && (
         <>
+          <Attention documents={documents} />
           <div className="toolbar">
             <input
               type="search"

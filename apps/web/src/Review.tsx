@@ -4,6 +4,7 @@ import { addedOn, explainStatus, inProgress, kindOf, nameOf, sizeOf } from "./de
 import { exportFields, jsonHref } from "./exportFields";
 import { FieldList } from "./FieldList";
 import { Original } from "./Original";
+import { ReadingSteps } from "./ReadingSteps";
 import { StatusTag } from "./StatusTag";
 import { useFields } from "./useFields";
 import { useReading } from "./useReading";
@@ -25,6 +26,8 @@ export function Review({ document, onDeleted }: Props) {
   const [actionProblem, setActionProblem] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  // On a phone the original and the details take turns; wide screens show both.
+  const [view, setView] = useState<"original" | "details">("details");
 
   async function act(action: () => Promise<void>) {
     setBusy(true);
@@ -109,9 +112,29 @@ export function Review({ document, onDeleted }: Props) {
         </div>
       )}
 
-      <div className="review">
+      <div className="view-switch" role="group" aria-label="Show">
+        {(["details", "original"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={view === name}
+            onClick={() => setView(name)}
+          >
+            {name === "details" ? "Details" : "Original"}
+          </button>
+        ))}
+      </div>
+
+      <div className="review" data-view={view}>
         <Original document={document} />
         <div className="panel">
+          {reading && (
+            <ReadingSteps
+              status={reading.status}
+              fieldsFound={fields !== null && fields !== undefined}
+              fieldsFailed={fieldsProblem !== null && fieldsProblem !== undefined}
+            />
+          )}
           <div role="status">
             {reading && (
               <p className={`banner banner-${reading.status}`}>
